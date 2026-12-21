@@ -122,7 +122,7 @@ export default function Mannequin3D({ pieces }: Props) {
       element.removeEventListener('pointerdown', down); element.removeEventListener('pointermove', move);
       element.removeEventListener('pointerup', up); element.removeEventListener('pointercancel', up);
       scene.traverse(object => {
-        if (object instanceof THREE.Mesh) { object.geometry.dispose(); const materials = Array.isArray(object.material) ? object.material : [object.material]; materials.forEach(m=>{ if ('map' in m && m.map) m.map.dispose(); m.dispose(); }); }
+        if (object instanceof THREE.Mesh) { object.geometry.dispose(); const materials = Array.isArray(object.material) ? object.material : [object.material]; materials.forEach(m=>{ const map=(m as THREE.MeshBasicMaterial).map; if(map) map.dispose(); m.dispose(); }); }
       });
       renderer.dispose(); renderer.domElement.remove(); rendererRef.current = null; sceneRef.current = null; avatarRef.current = null;
     };
@@ -132,7 +132,7 @@ export default function Mannequin3D({ pieces }: Props) {
     const avatar = avatarRef.current;
     if (!avatar) return;
     const old = avatar.getObjectByName('wardrobe-layer');
-    if (old) { avatar.remove(old); old.traverse(o=>{ if(o instanceof THREE.Mesh){o.geometry.dispose(); const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>m.dispose());}}); }
+    if (old) { avatar.remove(old); old.traverse(o=>{ if(o instanceof THREE.Mesh){o.geometry.dispose(); const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{const map=(m as THREE.MeshBasicMaterial).map;if(map)map.dispose();m.dispose();});}}); }
     const group = new THREE.Group(); group.name = 'wardrobe-layer'; avatar.add(group);
     const make = (geometry: THREE.BufferGeometry, color: string, x=0,y=0,z=0) => {
       const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: .88, metalness: 0 }));
