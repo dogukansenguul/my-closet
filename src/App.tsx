@@ -52,7 +52,7 @@ function imageToData(file: File): Promise<string> {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
+        const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
         const canvas = document.createElement('canvas'); canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
         const ctx = canvas.getContext('2d'); if (!ctx) return reject(new Error('Fotoğraf işlenemedi.'));
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height); resolve(canvas.toDataURL('image/webp', .82));
@@ -183,35 +183,44 @@ export default function App() {
   const pickPhoto = async (file?: File, back = false) => { if (!file) return; try { const data = await imageToData(file); back ? setBackPhoto(data) : (setPhoto(data), setPngReady(false), setPhotoCutout(false)); } catch { notify('Fotoğraf yüklenemedi.'); } };
   const removeBackground = async () => {
     if (!photo || bgBusy) return;
-    setBgBusy(true); setBgStatus('AI modeli hazırlanıyor…');
+    setBgBusy(true);
+    setBgStatus('iPhone için hafif yerel model hazırlanıyor…');
     let objectUrl = '';
     try {
       if (!segmenterRef.current) {
         const { pipeline, env } = await import('@huggingface/transformers');
         env.allowLocalModels = false;
         env.useBrowserCache = true;
-        segmenterRef.current = await pipeline('background-removal', 'onnx-community/ormbg-ONNX', {
+        // Safari/iOS: compact uint8 WASM model, single thread, no WebGPU dependency.
+        env.backends.onnx.wasm.numThreads = 1;
+        segmenterRef.current = await pipeline('background-removal', 'Orangebot/ormbg-ONNX', {
+          device: 'wasm',
+          dtype: 'uint8',
           progress_callback: (info: any) => {
-            if (info?.status === 'progress' && info?.file) setBgStatus('AI modeli indiriliyor: ' + Math.round(info.progress || 0) + '%');
-            else if (info?.status === 'done') setBgStatus('Model hazır, ürün ayrıştırılıyor…');
+            if (info?.status === 'progress' && info?.file) setBgStatus('Model indiriliyor: ' + Math.round(info.progress || 0) + '%');
+            else if (info?.status === 'done') setBgStatus('Model hazır, fotoğraf cihazında işleniyor…');
           }
         });
       }
-      setBgStatus('Ürün fotoğraftan ayrıştırılıyor…');
       const response = await fetch(photo);
       const sourceBlob = await response.blob();
       objectUrl = URL.createObjectURL(sourceBlob);
-      const output = await segmenterRef.current([objectUrl]);
-      if (!output?.[0]) throw new Error('Model çıktı üretemedi.');
-      const canvas = output[0].toCanvas();
+      setBgStatus('Arka plan cihazında ayrıştırılıyor. Fotoğrafın boyutuna göre biraz sürebilir…');
+      const output = await segmenterRef.current(objectUrl);
+      const result = Array.isArray(output) ? output[0] : output;
+      if (!result || typeof result.toCanvas !== 'function') throw new Error('Model şeffaf görsel üretemedi.');
+      const canvas = result.toCanvas();
+      if (!canvas || !canvas.width || !canvas.height) throw new Error('İşlenmiş görsel boş döndü.');
       const png = canvas.toDataURL('image/png');
       if (!png.startsWith('data:image/png')) throw new Error('PNG oluşturulamadı.');
-      setPhoto(png); setPngReady(true); setPhotoCutout(true); setBgStatus('Arka plan kaldırıldı. Şeffaf PNG hazır.');
-      notify('Ürün arka plandan ayrıldı.');
+      setPhoto(png); setPngReady(true); setPhotoCutout(true);
+      setBgStatus('İşlem tamamlandı. Şeffaf PNG önizlemesini kontrol et.');
+      notify('Arka plan temizleme tamamlandı.');
     } catch (error) {
-      console.error(error);
-      setBgStatus('İşlem tamamlanamadı. İnternet bağlantını kontrol edip tekrar dene.');
-      notify('AI arka plan temizleme başarısız oldu.');
+      console.error('Background removal failed:', error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setBgStatus('İşlem başarısız: ' + detail.slice(0, 180) + ' — İnternet bağlantısını kontrol edip tekrar dene.');
+      notify('Arka plan temizlenemedi. Ayrıntı aşağıda.');
     } finally {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       setBgBusy(false);
