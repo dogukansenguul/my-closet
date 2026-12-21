@@ -26,3 +26,23 @@
 .bg-editor label b{margin-left:auto}
 .bg-editor label input{width:100%;accent-color:#292a26}
 .bg-editor .outline-btn{width:100%}
+
+.bg-preview-wrap{background-color:#fff;background-image:linear-gradient(45deg,#eee 25%,transparent 25%),linear-gradient(-45deg,#eee 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#eee 75%),linear-gradient(-45deg,transparent 75%,#eee 75%);background-size:18px 18px;background-position:0 0,0 9px,9px -9px,-9px 0;border:1px solid #dedbd3;display:grid;place-items:center;min-height:180px}
+.bg-preview{width:100%;max-height:280px;object-fit:contain;display:block}
+.bg-status{font-size:10px!important;color:#746b5e!important;line-height:1.5}
+.mannequin-stage{position:relative;width:100%;max-width:390px;height:440px;margin:8px auto 18px;background:#efede7;border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.mannequin-silhouette{position:absolute;height:92%;width:65%;fill:#d1cdc4;stroke:#c2bdb3;stroke-width:2;opacity:.9}
+.mannequin-layer{position:absolute;object-fit:contain;mix-blend-mode:multiply;filter:drop-shadow(0 2px 2px #0001)}
+.layer-top{top:19%;left:31%;width:38%;height:27%}
+.layer-bottom{top:42%;left:35%;width:31%;height:36%}
+.layer-dress{top:18%;left:29%;width:43%;height:56%}
+.layer-shoes{bottom:3%;left:34%;width:32%;height:13%}
+.layer-bag{top:40%;left:65%;width:24%;height:24%}
+.mannequin-empty{position:absolute;bottom:13%;display:flex;flex-direction:column;align-items:center;gap:6px;color:#777}
+.mannequin-empty b{font:500 17px 'Playfair Display';color:#393831}
+.mannequin-empty span{font-size:10px}
+.mannequin-picker{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mannequin-picker label{display:flex;flex-direction:column;gap:6px;font-size:10px;color:#6c685f}
+.mannequin-picker select{height:42px;border:1px solid #dedbd3;background:#fffdf9;padding:0 9px;border-radius:3px;font-size:10px;min-width:0}
+.bottom-nav{gap:0}
+.bottom-nav button{min-width:0;flex:1}
