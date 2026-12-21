@@ -1,91 +1,188 @@
-import { useMemo, useRef, useState } from 'react';
-import { Heart, Plus, Search, Shirt, Sparkles, UserRound, X, Layers3, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Heart, Plus, Search, Shirt, Sparkles, UserRound, X, Layers3, SlidersHorizontal, Trash2, Pencil, Bookmark, RefreshCw, ArrowLeftRight, Check, Camera, ShoppingBag } from 'lucide-react';
 
 type Category = 'Üst' | 'Alt' | 'Elbise' | 'Ayakkabı' | 'Çanta' | 'Aksesuar';
-type Item = { id: string; name: string; category: Category; color: string; image: string; favorite: boolean };
-
+type Item = { id: string; name: string; category: Category; color: string; image: string; backImage?: string; favorite: boolean; brand?: string; note?: string; demo?: boolean; source?: string };
+type SavedLook = { id: string; name: string; itemIds: string[]; createdAt: number };
+type Tab = 'home'|'wardrobe'|'looks'|'favorites'|'profile';
 const categories: Category[] = ['Üst', 'Alt', 'Elbise', 'Ayakkabı', 'Çanta', 'Aksesuar'];
-const starter: Item[] = [];
+const demoItems: Item[] = [
+  { id:'demo-shirt', name:'Linen Shirt · Sandy Beige', brand:'SHAPING NEW TOMORROW', category:'Üst', color:'Bej', image:'https://shapingnewtomorrow.com/cdn/shop/files/WomensLinenLongSleeveShirt_SandyBeige_3.jpg?v=1746613342', favorite:true, demo:true, source:'https://shapingnewtomorrow.com/collections/women-shirts/products/women-linen-shirt-sandy-beige', note:'Gerçek ürün · Ürün görseli ve ürün sayfası mağazadan.' },
+  { id:'demo-pants', name:'Bej wide-leg pantolon', brand:'Örnek ürün', category:'Alt', color:'Bej', image:'https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&auto=format&fit=crop&q=85', favorite:false, demo:true, note:'Kombin denemesi için örnek katalog parçası.' },
+  { id:'demo-dress', name:'Siyah midi elbise', brand:'Örnek ürün', category:'Elbise', color:'Siyah', image:'https://images.unsplash.com/photo-1566174053879-31528523f8ae?w=800&auto=format&fit=crop&q=85', favorite:false, demo:true },
+  { id:'demo-shoes', name:'Minimal deri loafer', brand:'Örnek ürün', category:'Ayakkabı', color:'Siyah', image:'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=800&auto=format&fit=crop&q=85', favorite:false, demo:true },
+  { id:'demo-bag', name:'Deri omuz çantası', brand:'Örnek ürün', category:'Çanta', color:'Kahverengi', image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=800&auto=format&fit=crop&q=85', favorite:false, demo:true },
+  { id:'demo-knit', name:'Krem dokulu triko', brand:'Örnek ürün', category:'Üst', color:'Krem', image:'https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=800&auto=format&fit=crop&q=85', favorite:false, demo:true }
+];
+const DB_NAME = 'my-closet-db';
+const STORE = 'items';
+function openDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains(STORE)) request.result.createObjectStore(STORE, { keyPath: 'id' }); };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function readItems(): Promise<Item[]> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).getAll();
+    req.onsuccess = () => resolve(req.result as Item[]);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function writeItems(items: Item[]) {
+  const db = await openDB();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    const store = tx.objectStore(STORE); store.clear(); items.forEach(item => store.put(item));
+    tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+  });
+}
+function imageToData(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas'); canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d'); if (!ctx) return reject(new Error('Fotoğraf işlenemedi.'));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height); resolve(canvas.toDataURL('image/webp', .82));
+      };
+      img.onerror = () => reject(new Error('Fotoğraf açılamadı.'));
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+const readLooks = (): SavedLook[] => { try { return JSON.parse(localStorage.getItem('my-closet-looks') || '[]'); } catch { return []; } };
 
 export default function App() {
-  const [items, setItems] = useState<Item[]>(() => {
-    try { return JSON.parse(localStorage.getItem('my-closet-items') || '[]'); } catch { return starter; }
-  });
-  const [tab, setTab] = useState<'home'|'wardrobe'|'looks'|'profile'>('home');
+  const [items, setItems] = useState<Item[]>([]);
+  const [ready, setReady] = useState(false);
+  const [tab, setTab] = useState<Tab>('home');
   const [filter, setFilter] = useState('Tümü');
+  const [colorFilter, setColorFilter] = useState('Tüm renkler');
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
+  const [editing, setEditing] = useState<Item | null>(null);
   const [name, setName] = useState('');
+  const [brand, setBrand] = useState('');
   const [category, setCategory] = useState<Category>('Üst');
   const [color, setColor] = useState('Siyah');
+  const [note, setNote] = useState('');
   const [photo, setPhoto] = useState('');
+  const [backPhoto, setBackPhoto] = useState('');
   const [look, setLook] = useState<Item[]>([]);
+  const [looks, setLooks] = useState<SavedLook[]>(readLooks);
+  const [lookName, setLookName] = useState('Yeni kombin');
+  const [showLookSave, setShowLookSave] = useState(false);
+  const [showBack, setShowBack] = useState(false);
+  const [toast, setToast] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const backRef = useRef<HTMLInputElement>(null);
 
-  const save = (next: Item[]) => { setItems(next); localStorage.setItem('my-closet-items', JSON.stringify(next)); };
-  const visible = useMemo(() => items.filter(i => (filter === 'Tümü' || i.category === filter) && (i.name + i.color).toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'))), [items, filter, search]);
-
-  const addItem = () => {
+  useEffect(() => {
+    (async () => {
+      try {
+        let saved = await readItems();
+        if (!saved.length) {
+          const legacy = JSON.parse(localStorage.getItem('my-closet-items') || '[]') as Item[];
+          saved = legacy.length ? legacy : demoItems;
+          await writeItems(saved);
+          if (legacy.length) localStorage.removeItem('my-closet-items');
+        }
+        setItems(saved);
+      } catch {
+        try { setItems(JSON.parse(localStorage.getItem('my-closet-items') || '[]')); } catch { setItems(demoItems); }
+      } finally { setReady(true); }
+    })();
+  }, []);
+  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2400); };
+  const save = async (next: Item[]) => {
+    setItems(next);
+    try { await writeItems(next); } catch { localStorage.setItem('my-closet-items', JSON.stringify(next)); notify('Tarayıcı depolaması kullanılıyor.'); }
+  };
+  const visible = useMemo(() => items.filter(i => (filter === 'Tümü' || i.category === filter) && (colorFilter === 'Tüm renkler' || i.color === colorFilter) && (i.name + i.color + (i.brand || '')).toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'))), [items, filter, colorFilter, search]);
+  const colors = useMemo(() => ['Tüm renkler', ...Array.from(new Set(items.map(i => i.color))).sort()], [items]);
+  const openNew = () => { setEditing(null); setName(''); setBrand(''); setCategory('Üst'); setColor('Siyah'); setNote(''); setPhoto(''); setBackPhoto(''); setShowAdd(true); };
+  const openEdit = (item: Item) => { setEditing(item); setName(item.name); setBrand(item.brand || ''); setCategory(item.category); setColor(item.color); setNote(item.note || ''); setPhoto(item.image); setBackPhoto(item.backImage || ''); setShowAdd(true); };
+  const addItem = async () => {
     if (!name.trim() || !photo) return;
-    save([{ id: crypto.randomUUID(), name: name.trim(), category, color, image: photo, favorite: false }, ...items]);
-    setName(''); setPhoto(''); setShowAdd(false); setTab('wardrobe');
+    const nextItem: Item = { id: editing?.id || crypto.randomUUID(), name: name.trim(), brand: brand.trim(), category, color, note: note.trim(), image: photo, backImage: backPhoto || undefined, favorite: editing?.favorite || false };
+    const next = editing ? items.map(i => i.id === editing.id ? nextItem : i) : [nextItem, ...items];
+    await save(next); setShowAdd(false); setTab('wardrobe'); notify(editing ? 'Parça güncellendi.' : 'Gardırobuna eklendi.');
   };
   const toggleFavorite = (id: string) => save(items.map(i => i.id === id ? { ...i, favorite: !i.favorite } : i));
+  const removeItem = (id: string) => { if (confirm('Bu parçayı gardırobundan silmek istiyor musun?')) { save(items.filter(i => i.id !== id)); notify('Parça silindi.'); } };
   const makeLook = () => {
     const pool = [...items].sort(() => Math.random() - .5);
-    const chosen: Item[] = [];
-    for (const c of ['Üst','Alt','Ayakkabı']) {
-      const found = pool.find(i => i.category === c);
-      if (found) chosen.push(found);
-    }
     const dress = pool.find(i => i.category === 'Elbise');
-    setLook(chosen.length >= 2 ? chosen : dress ? [dress, ...pool.filter(i => i.category === 'Ayakkabı').slice(0,1)] : chosen);
-    setTab('looks');
+    const top = pool.find(i => i.category === 'Üst');
+    const bottom = pool.find(i => i.category === 'Alt');
+    const shoes = pool.find(i => i.category === 'Ayakkabı');
+    const bag = pool.find(i => i.category === 'Çanta');
+    const chosen = dress ? [dress, shoes, bag].filter(Boolean) as Item[] : [top, bottom, shoes, bag].filter(Boolean) as Item[];
+    setLook(chosen); setTab('looks');
+    if (chosen.length < 2) notify('Daha iyi kombinler için birkaç kategoriye ürün ekle.');
   };
+  const saveLook = () => {
+    if (!look.length) return;
+    const next = [{ id: crypto.randomUUID(), name: lookName.trim() || 'Kombinim', itemIds: look.map(i => i.id), createdAt: Date.now() }, ...looks];
+    setLooks(next); localStorage.setItem('my-closet-looks', JSON.stringify(next)); setShowLookSave(false); notify('Kombin kaydedildi.');
+  };
+  const loadLook = (saved: SavedLook) => { setLook(saved.itemIds.map(id => items.find(i => i.id === id)).filter(Boolean) as Item[]); setTab('looks'); };
+  const pickPhoto = async (file?: File, back = false) => { if (!file) return; try { const data = await imageToData(file); back ? setBackPhoto(data) : setPhoto(data); } catch { notify('Fotoğraf yüklenemedi.'); } };
 
   return <main className="app-shell">
     <header className="topbar">
-      <div><span className="eyebrow">KİŞİSEL DİJİTAL GARDIROP</span><h1>MY CLOSET<span>.</span></h1></div>
-      <button className="round-btn" onClick={() => setShowAdd(true)} aria-label="Ürün ekle"><Plus size={20}/></button>
+      <button className="brandmark" onClick={() => setTab('home')}><span className="eyebrow">KİŞİSEL DİJİTAL GARDIROP</span><h1>MY CLOSET<span>.</span></h1></button>
+      <button className="round-btn" onClick={openNew} aria-label="Ürün ekle"><Plus size={20}/></button>
     </header>
-
+    {!ready ? <div className="loading"><span className="loader"/>Gardırobun hazırlanıyor…</div> : <>
     {tab === 'home' && <section className="page">
-      <div className="hero"><span className="eyebrow light">STİLİNİ KEŞFET</span><h2>Bugün ne<br/>giymek istersin?</h2><p>Gardırobundaki parçalarla kendi stilini yarat.</p><button className="light-button" onClick={makeLook}>Kombin oluştur <Sparkles size={16}/></button></div>
-      <div className="section-heading"><div><span className="eyebrow">BAŞLANGIÇ</span><h2>Gardırobun, senin hikâyen.</h2></div></div>
-      <div className="quick-grid">
-        <button className="quick-card" onClick={() => setTab('wardrobe')}><Shirt/><b>Gardırobum</b><span>{items.length} parça</span></button>
-        <button className="quick-card" onClick={makeLook}><Sparkles/><b>Kombin stüdyosu</b><span>Yeni bir görünüm yarat</span></button>
-      </div>
-      <div className="section-heading"><div><span className="eyebrow">SON EKLENENLER</span><h2>Yeni parçaların</h2></div><button className="text-button" onClick={() => setTab('wardrobe')}>Tümünü gör</button></div>
-      <div className="mini-row">{items.slice(0,4).map(i => <img key={i.id} src={i.image} alt={i.name}/>)}
-      {items.length === 0 && <p className="muted">İlk parçanı ekleyerek başlayabilirsin.</p>}</div>
+      <div className="hero"><span className="eyebrow light">DAHA AZ KARAR, DAHA ÇOK STİL</span><h2>Bugün<br/>ne giyiyoruz?</h2><p>Kendi parçalarınla zahmetsiz kombinler yarat.</p><button className="light-button" onClick={makeLook}>Bana kombin öner <Sparkles size={16}/></button></div>
+      <div className="stats-row"><div><b>{items.length}</b><span>parça</span></div><div><b>{items.filter(i=>i.favorite).length}</b><span>favori</span></div><div><b>{looks.length}</b><span>kayıtlı kombin</span></div></div>
+      <div className="section-heading"><div><span className="eyebrow">HIZLI ERİŞİM</span><h2>Gardırobun elinin altında.</h2></div></div>
+      <div className="quick-grid"><button className="quick-card" onClick={() => setTab('wardrobe')}><Shirt/><b>Tüm parçalar</b><span>Gardırobunu düzenle</span></button><button className="quick-card" onClick={() => setTab('favorites')}><Heart/><b>Favorilerin</b><span>En sevdiklerin bir arada</span></button></div>
+      <div className="section-heading"><div><span className="eyebrow">SON EKLENENLER</span><h2>Gardırobundan</h2></div><button className="text-button" onClick={() => setTab('wardrobe')}>Tümünü gör</button></div>
+      <div className="mini-row">{items.slice(0,5).map(i => <button key={i.id} onClick={() => openEdit(i)}><img src={i.image} alt={i.name}/></button>)}</div>
+      <p className="subtle-note">İlk deneme için örnek parçalar eklendi. İstediğin zaman düzenleyebilir veya silebilirsin.</p>
     </section>}
-
     {tab === 'wardrobe' && <section className="page">
-      <div className="page-title"><span className="eyebrow">KOLEKSİYONUN</span><h2>Gardırobun</h2><p>{items.length} özel parça</p></div>
-      <div className="searchbar"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Parçalarında ara..."/><SlidersHorizontal size={17}/></div>
-      <div className="chips"><button className={filter==='Tümü'?'active':''} onClick={()=>setFilter('Tümü')}>Tümü</button>{categories.map(c=><button key={c} className={filter===c?'active':''} onClick={()=>setFilter(c)}>{c}</button>)}</div>
-      <div className="item-grid">{visible.map(i=><article className="item-card" key={i.id}><div className="item-photo"><img src={i.image} alt={i.name}/><button className="heart" onClick={()=>toggleFavorite(i.id)}><Heart size={17} fill={i.favorite?'currentColor':'none'}/></button></div><div className="item-info"><b>{i.name}</b><span>{i.category} · {i.color}</span></div></article>)}</div>
-      {visible.length===0 && <div className="empty"><Layers3 size={30}/><b>Henüz burada bir parça yok</b><span>Yeni ürün ekleyerek koleksiyonunu oluştur.</span><button onClick={()=>setShowAdd(true)}>İlk parçanı ekle <Plus size={15}/></button></div>}
+      <div className="page-title"><span className="eyebrow">KOLEKSİYONUN</span><h2>Gardırobun</h2><p>{items.length} parça · Hepsi tek yerde</p></div>
+      <div className="searchbar"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Ürün, marka veya renk ara…"/><button onClick={()=>{setFilter('Tümü');setColorFilter('Tüm renkler');setSearch('');}} aria-label="Filtreleri temizle"><SlidersHorizontal size={17}/></button></div>
+      <div className="chips">{['Tümü',...categories].map(c=><button key={c} className={filter===c?'active':''} onClick={()=>setFilter(c)}>{c}</button>)}</div>
+      <div className="color-filter"><span>RENK</span><select value={colorFilter} onChange={e=>setColorFilter(e.target.value)}>{colors.map(c=><option key={c}>{c}</option>)}</select></div>
+      <div className="item-grid">{visible.map(i=><article className="item-card" key={i.id}><div className="item-photo"><img src={i.image} alt={i.name}/>{i.demo && <span className="demo-tag">ÖRNEK</span>}<button className="heart" onClick={()=>toggleFavorite(i.id)} aria-label="Favori"><Heart size={17} fill={i.favorite?'currentColor':'none'}/></button><button className="edit-item" onClick={()=>openEdit(i)} aria-label="Düzenle"><Pencil size={14}/></button></div><div className="item-info"><b>{i.name}</b><span>{i.brand ? i.brand+' · ' : ''}{i.category} · {i.color}</span>{i.source && <a href={i.source} target="_blank" rel="noreferrer">Ürün sayfası <ShoppingBag size={11}/></a>}</div></article>)}</div>
+      {visible.length===0 && <div className="empty"><Layers3 size={30}/><b>Aradığın parça bulunamadı</b><span>Filtreleri temizle veya yeni ürün ekle.</span><button onClick={openNew}>Ürün ekle <Plus size={15}/></button></div>}
     </section>}
-
-    {tab === 'looks' && <section className="page"><div className="page-title"><span className="eyebrow">STİL LABORATUVARI</span><h2>Kombin stüdyosu</h2><p>Gardırobundan ilham al.</p></div><div className="look-stage">{look.length ? look.map(i=><div className="look-piece" key={i.id}><img src={i.image}/><span>{i.name}</span></div>) : <div className="empty"><Sparkles size={32}/><b>Bir kombin oluşturalım</b><span>En az bir üst ve alt veya bir elbise ekle.</span></div>}</div><button className="primary wide" onClick={makeLook}>Yeni kombin oluştur <Sparkles size={16}/></button></section>}
-
-    {tab === 'profile' && <section className="page"><div className="page-title"><span className="eyebrow">SENİN ALANIN</span><h2>Profil</h2></div><div className="profile-card"><UserRound size={30}/><b>MY CLOSET</b><span>Verilerin bu cihazda saklanır.</span><small>Bu ilk sürümde fotoğraflar ve ürün bilgileri tarayıcı depolamasında tutulur.</small></div></section>}
-
+    {tab === 'favorites' && <section className="page"><div className="page-title"><span className="eyebrow">SEÇTİKLERİN</span><h2>Favoriler</h2><p>{items.filter(i=>i.favorite).length} favori parça</p></div><div className="item-grid">{items.filter(i=>i.favorite).map(i=><article className="item-card" key={i.id}><div className="item-photo"><img src={i.image} alt={i.name}/><button className="heart" onClick={()=>toggleFavorite(i.id)}><Heart fill="currentColor" size={17}/></button><button className="edit-item" onClick={()=>openEdit(i)}><Pencil size={14}/></button></div><div className="item-info"><b>{i.name}</b><span>{i.category} · {i.color}</span></div></article>)}</div>{!items.some(i=>i.favorite)&&<div className="empty"><Heart/><b>Henüz favorin yok</b><span>Beğendiğin parçaların kalbine dokun.</span></div>}</section>}
+    {tab === 'looks' && <section className="page"><div className="page-title"><span className="eyebrow">STİL LABORATUVARI</span><h2>Kombin stüdyosu</h2><p>Gardırobundaki parçalardan yeni fikirler.</p></div><div className="look-stage">{look.length ? look.map(i=><div className="look-piece" key={i.id}><img src={i.image} alt={i.name}/><span>{i.name}</span></div>) : <div className="empty"><Sparkles size={32}/><b>İlk kombinini oluşturalım</b><span>Gardırobuna birkaç farklı kategori ekle.</span></div>}</div><div className="look-actions"><button className="primary" onClick={makeLook}><RefreshCw size={15}/> Yeni öneri</button><button className="outline-btn" disabled={!look.length} onClick={()=>setShowLookSave(true)}><Bookmark size={15}/> Kombini kaydet</button></div><div className="section-heading"><div><span className="eyebrow">KOLEKSİYON</span><h2>Kayıtlı kombinlerin</h2></div></div>{looks.map(l=><button className="saved-look" key={l.id} onClick={()=>loadLook(l)}><span><b>{l.name}</b><small>{l.itemIds.length} parça · {new Date(l.createdAt).toLocaleDateString('tr-TR')}</small></span><ArrowLeftRight size={17}/></button>)}</section>}
+    {tab === 'profile' && <section className="page"><div className="page-title"><span className="eyebrow">SENİN ALANIN</span><h2>Profil & ayarlar</h2></div><div className="profile-card"><UserRound size={28}/><b>MY CLOSET</b><span>Gardırobun bu cihazda saklanır.</span><small>Fotoğraflar küçültülerek cihazındaki IndexedDB alanında tutulur. Uygulama hesabına veya herkese açık bir sunucuya yüklenmez.</small></div><div className="settings-list"><div><span>Toplam parça</span><b>{items.length}</b></div><div><span>Kayıtlı kombin</span><b>{looks.length}</b></div><button onClick={()=>{if(confirm('Örnek ürünleri tekrar eklemek ister misin? Mevcut ürünlerin korunur.')){const existing=new Set(items.map(i=>i.id));save([...items,...demoItems.filter(i=>!existing.has(i.id))]);notify('Örnek ürünler eklendi.');}}}><RefreshCw size={15}/> Örnek ürünleri yeniden ekle</button></div><p className="subtle-note">Not: Arka plan silme ve gerçekçi 3D sanal deneme sonraki teknik aşamada eklenecek. Bu sürümde ürün fotoğrafları, gardırop yönetimi ve kombin kaydetme çalışır.</p></section>}
     <nav className="bottom-nav">
       <button className={tab==='home'?'selected':''} onClick={()=>setTab('home')}><Sparkles/><span>Keşfet</span></button>
       <button className={tab==='wardrobe'?'selected':''} onClick={()=>setTab('wardrobe')}><Shirt/><span>Gardırop</span></button>
       <button className={tab==='looks'?'selected':''} onClick={()=>setTab('looks')}><Layers3/><span>Kombin</span></button>
+      <button className={tab==='favorites'?'selected':''} onClick={()=>setTab('favorites')}><Heart/><span>Favori</span></button>
       <button className={tab==='profile'?'selected':''} onClick={()=>setTab('profile')}><UserRound/><span>Profil</span></button>
     </nav>
-
-    {showAdd && <div className="modal-backdrop" onClick={()=>setShowAdd(false)}><section className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><span className="eyebrow">KOLEKSİYONUNA EKLE</span><h2>Yeni parça</h2></div><button className="round-btn" onClick={()=>setShowAdd(false)}><X/></button></div>
-      <button className="upload" onClick={()=>fileRef.current?.click()}>{photo ? <img src={photo}/> : <><Plus/><b>Fotoğraf ekle</b><span>Önden çekilmiş ürün fotoğrafı</span></>}</button><input ref={fileRef} hidden type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0]; if(f){const reader=new FileReader();reader.onload=()=>setPhoto(String(reader.result));reader.readAsDataURL(f);}}}/>
+    </>}
+    {showAdd && <div className="modal-backdrop" onClick={()=>setShowAdd(false)}><section className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><span className="eyebrow">{editing?'PARÇANI DÜZENLE':'KOLEKSİYONUNA EKLE'}</span><h2>{editing?'Ürünü düzenle':'Yeni parça'}</h2></div><button className="round-btn" onClick={()=>setShowAdd(false)}><X/></button></div>
+      <div className="photo-pair"><button className="upload" onClick={()=>fileRef.current?.click()}>{photo?<img src={photo}/>:<><Camera/><b>Ön fotoğraf</b><span>Zorunlu</span></>}</button><button className="upload" onClick={()=>backRef.current?.click()}>{backPhoto?<img src={backPhoto}/>:<><Plus/><b>Arka fotoğraf</b><span>İsteğe bağlı</span></>}</button></div>
+      <input ref={fileRef} hidden type="file" accept="image/*" onChange={e=>pickPhoto(e.target.files?.[0])}/><input ref={backRef} hidden type="file" accept="image/*" onChange={e=>pickPhoto(e.target.files?.[0],true)}/>
       <label>Ürün adı<input value={name} onChange={e=>setName(e.target.value)} placeholder="Örn. Beyaz oversize gömlek"/></label>
-      <label>Kategori<select value={category} onChange={e=>setCategory(e.target.value as Category)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
-      <label>Renk<input value={color} onChange={e=>setColor(e.target.value)} placeholder="Örn. Krem"/></label>
-      <button className="primary wide" disabled={!name.trim()||!photo} onClick={addItem}>Gardıroba ekle <Plus size={16}/></button>
+      <label>Marka (isteğe bağlı)<input value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Örn. Zara"/></label>
+      <div className="form-row"><label>Kategori<select value={category} onChange={e=>setCategory(e.target.value as Category)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Renk<input value={color} onChange={e=>setColor(e.target.value)} placeholder="Örn. Krem"/></label></div>
+      <label>Notlar<input value={note} onChange={e=>setNote(e.target.value)} placeholder="Kumaş, beden veya kullanım notu"/></label>
+      <button className="primary wide" disabled={!name.trim()||!photo} onClick={addItem}>{editing?'Değişiklikleri kaydet':'Gardıroba ekle'} <Check size={16}/></button>
+      {editing && <button className="danger-button" onClick={()=>removeItem(editing.id)}><Trash2 size={15}/> Bu parçayı sil</button>}
     </section></div>}
+    {showLookSave && <div className="modal-backdrop" onClick={()=>setShowLookSave(false)}><section className="modal compact-modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Kombini kaydet</h2><button className="round-btn" onClick={()=>setShowLookSave(false)}><X/></button></div><label>Kombin adı<input value={lookName} onChange={e=>setLookName(e.target.value)} placeholder="Örn. Ofis günü"/></label><button className="primary wide" onClick={saveLook}>Kaydet <Bookmark size={15}/></button></section></div>}
+    {toast && <div className="toast">{toast}</div>}
   </main>;
 }
