@@ -84,6 +84,10 @@ export default function App() {
   const [styleOccasion, setStyleOccasion] = useState('Günlük');
   const [season, setSeason] = useState('Mevsim fark etmez');
   const [photo, setPhoto] = useState('');
+  const [bgSample, setBgSample] = useState<[number,number,number] | null>(null);
+  const [bgTolerance, setBgTolerance] = useState(38);
+  const [bgBusy, setBgBusy] = useState(false);
+  const photoPreviewRef = useRef<HTMLImageElement>(null);
   const [backPhoto, setBackPhoto] = useState('');
   const [look, setLook] = useState<Item[]>([]);
   const [looks, setLooks] = useState<SavedLook[]>(readLooks);
@@ -168,7 +172,34 @@ export default function App() {
     setLooks(next); localStorage.setItem('my-closet-looks', JSON.stringify(next)); setShowLookSave(false); notify('Kombin kaydedildi.');
   };
   const loadLook = (saved: SavedLook) => { setLook(saved.itemIds.map(id => items.find(i => i.id === id)).filter(Boolean) as Item[]); setTab('looks'); };
-  const pickPhoto = async (file?: File, back = false) => { if (!file) return; try { const data = await imageToData(file); back ? setBackPhoto(data) : setPhoto(data); } catch { notify('Fotoğraf yüklenemedi.'); } };
+  const pickPhoto = async (file?: File, back = false) => { if (!file) return; try { const data = await imageToData(file); back ? setBackPhoto(data) : (setPhoto(data), setBgSample(null)); } catch { notify('Fotoğraf yüklenemedi.'); } };
+  const sampleBackground = (event: React.MouseEvent<HTMLImageElement>) => {
+    const img = photoPreviewRef.current; if (!img) return;
+    const rect = img.getBoundingClientRect();
+    const x = Math.max(0, Math.min(img.naturalWidth - 1, Math.floor((event.clientX - rect.left) * img.naturalWidth / rect.width)));
+    const y = Math.max(0, Math.min(img.naturalHeight - 1, Math.floor((event.clientY - rect.top) * img.naturalHeight / rect.height)));
+    const canvas = document.createElement('canvas'); canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d'); if (!ctx) return; ctx.drawImage(img,0,0);
+    const pixel = ctx.getImageData(x,y,1,1).data; setBgSample([pixel[0],pixel[1],pixel[2]]);
+  };
+  const removeBackground = async () => {
+    if (!photo || !bgSample || bgBusy) return;
+    setBgBusy(true);
+    try {
+      const img = new Image(); img.src = photo; await new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(new Error('Fotoğraf açılamadı.'));});
+      const canvas=document.createElement('canvas'); canvas.width=img.naturalWidth; canvas.height=img.naturalHeight;
+      const ctx=canvas.getContext('2d'); if(!ctx) throw new Error('Canvas kullanılamıyor.');
+      ctx.drawImage(img,0,0); const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
+      const {data}=frame, w=canvas.width, h=canvas.height, [r,g,b]=bgSample, limit=bgTolerance*bgTolerance*3;
+      const seen=new Uint8Array(w*h), queue=new Int32Array(w*h); let head=0,tail=0;
+      const matches=(idx:number)=>{const p=idx*4,dr=data[p]-r,dg=data[p+1]-g,db=data[p+2]-b;return dr*dr+dg*dg+db*db<=limit;};
+      const add=(idx:number)=>{if(!seen[idx]&&matches(idx)){seen[idx]=1;queue[tail++]=idx;}};
+      for(let x=0;x<w;x++){add(x);add((h-1)*w+x);} for(let y=1;y<h-1;y++){add(y*w);add(y*w+w-1);}
+      while(head<tail){const idx=queue[head++];data[idx*4+3]=0;const x=idx%w,y=(idx/w)|0;if(x>0)add(idx-1);if(x<w-1)add(idx+1);if(y>0)add(idx-w);if(y<h-1)add(idx+w);}
+      ctx.putImageData(frame,0,0); setPhoto(canvas.toDataURL('image/png')); setBgSample(null); notify('Arka plan temizlendi. Şeffaf PNG hazır.');
+    } catch { notify('Arka plan temizlenemedi. Daha küçük bir fotoğraf dene.'); }
+    finally { setBgBusy(false); }
+  };
 
   return <main className="app-shell">
     <header className="topbar">
@@ -214,6 +245,7 @@ export default function App() {
     </>}
     {showAdd && <div className="modal-backdrop" onClick={()=>setShowAdd(false)}><section className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><span className="eyebrow">{editing?'PARÇANI DÜZENLE':'KOLEKSİYONUNA EKLE'}</span><h2>{editing?'Ürünü düzenle':'Yeni parça'}</h2></div><button className="round-btn" onClick={()=>setShowAdd(false)}><X/></button></div>
       <div className="photo-pair"><button className="upload" onClick={()=>fileRef.current?.click()}>{photo?<img src={photo}/>:<><Camera/><b>Ön fotoğraf</b><span>Zorunlu</span></>}</button><button className="upload" onClick={()=>backRef.current?.click()}>{backPhoto?<img src={backPhoto}/>:<><Plus/><b>Arka fotoğraf</b><span>İsteğe bağlı</span></>}</button></div>
+      {photo && <div className="bg-editor"><div><span className="eyebrow">FOTOĞRAF STÜDYOSU</span><b>Arka planı temizle</b><p>Fotoğrafta silmek istediğin düz arka planın üzerine dokun, sonra temizle. Karmaşık desenlerde sonuç değişebilir.</p></div><img ref={photoPreviewRef} className="bg-preview" src={photo} alt="Arka plan seçimi" onClick={sampleBackground}/><div className="bg-tools"><span>{bgSample ? 'Seçilen renk:' : 'Renk seçmek için fotoğrafa dokun'}</span>{bgSample && <i style={{background:'rgb('+bgSample.join(',')+')'}}/>}</div><label>Renk toleransı <b>{bgTolerance}</b><input type="range" min="10" max="100" value={bgTolerance} onChange={e=>setBgTolerance(Number(e.target.value))}/></label><button className="outline-btn" disabled={!bgSample||bgBusy} onClick={removeBackground}>{bgBusy?'Arka plan temizleniyor…':'Seçilen rengi arka plandan sil'} <Sparkles size={14}/></button></div>}
       <input ref={fileRef} hidden type="file" accept="image/*" onChange={e=>pickPhoto(e.target.files?.[0])}/><input ref={backRef} hidden type="file" accept="image/*" onChange={e=>pickPhoto(e.target.files?.[0],true)}/>
       <label>Ürün adı<input value={name} onChange={e=>setName(e.target.value)} placeholder="Örn. Beyaz oversize gömlek"/></label>
       <label>Marka (isteğe bağlı)<input value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Örn. Zara"/></label>
