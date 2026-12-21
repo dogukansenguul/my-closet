@@ -47,7 +47,7 @@ export default function VirtualTryOn({items}:Props){
 
  useEffect(()=>{
   if(!stageRef.current)return;
-  const engine=createTryOnEngine({container:stageRef.current,performance:'balanced',fit:'contain'});
+  const engine=createTryOnEngine({container:stageRef.current,performance:'balanced',fit:'contain',modelBaseUrl:`${import.meta.env.BASE_URL}models`,wasmBaseUrl:`${import.meta.env.BASE_URL}wasm`});
   engineRef.current=engine;
   const offStatus=engine.on('statusChange',e=>setStatus(e.status==='running'?'Giydirme hazır':e.status==='loading-models'?'Vücut algılama modeli yükleniyor':e.status==='error'?'Bir hata oluştu':e.status==='idle'?'Hazır':'Manken hazırlanıyor'));
   const offError=engine.on('error',e=>setError(e.message||'Giydirme motoru başlatılamadı.'));
@@ -102,7 +102,7 @@ export default function VirtualTryOn({items}:Props){
    <div className="vton-status">{busy?'Hazırlanıyor…':status}</div>
   </div>
   <div className="vton-controls">
-   <label className="vton-field">Üst / dış giyim / elbise
+   <label className="vton-field">Üst / dış giyim / elbise / elbise
     <select value={selected?.id||''} onChange={e=>setSelectedId(e.target.value)}>
      {tops.length===0&&<option value="">Arka planı temizlenmiş ürün yok</option>}
      {tops.map(i=><option value={i.id} key={i.id}>{i.name}</option>)}
