@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Heart, Plus, Search, Shirt, Sparkles, UserRound, X, Layers3, SlidersHorizontal, Trash2, Pencil, Bookmark, RefreshCw, ArrowLeftRight, Check, Camera, ShoppingBag, Download, PersonStanding } from 'lucide-react';
 
-type Category = 'Üst' | 'Alt' | 'Elbise' | 'Ayakkabı' | 'Çanta' | 'Aksesuar';
+type Category = 'Üst' | 'Alt' | 'Elbise' | 'Dış Giyim' | 'Ayakkabı' | 'Çanta' | 'Aksesuar';
 type Season = 'Yazlık' | 'Kışlık' | 'İlkbahar / Sonbahar' | 'Dört mevsim';
 const seasons: Season[] = ['Yazlık', 'Kışlık', 'İlkbahar / Sonbahar', 'Dört mevsim'];
 type Item = { id: string; name: string; category: Category; season?: Season; color: string; image: string; backImage?: string; favorite: boolean; brand?: string; note?: string; demo?: boolean; source?: string; size?: string; fabric?: string; price?: string; wearCount?: number; lastWorn?: number };
 type SavedLook = { id: string; name: string; itemIds: string[]; createdAt: number };
 type PlannedLook = { id: string; date: string; occasion: string; itemIds: string[] };
 type Tab = 'home'|'wardrobe'|'looks'|'favorites'|'planner'|'profile'|'mannequin';
-const categories: Category[] = ['Üst', 'Alt', 'Elbise', 'Ayakkabı', 'Çanta', 'Aksesuar'];
+const categories: Category[] = ['Üst', 'Alt', 'Elbise', 'Dış Giyim', 'Ayakkabı', 'Çanta', 'Aksesuar'];
 const demoItems: Item[] = [
   { id:'demo-shirt', name:'Linen Shirt · Sandy Beige', brand:'SHAPING NEW TOMORROW', category:'Üst', color:'Bej', image:'https://shapingnewtomorrow.com/cdn/shop/files/WomensLinenLongSleeveShirt_SandyBeige_3.jpg?v=1746613342', favorite:true, source:'https://shapingnewtomorrow.com/collections/women-shirts/products/women-linen-shirt-sandy-beige', note:'Gerçek ürün · Ürün görseli ve ürün sayfası mağazadan.' },
   { id:'demo-pants', name:'Linen Shorts · Sandy Beige', brand:'SHAPING NEW TOMORROW', category:'Alt', color:'Bej', image:'https://shapingnewtomorrow.com/cdn/shop/files/LinenShortsRelaxed_SandyBeige_3.jpg?v=1746613334&width=800', favorite:false, source:'https://shapingnewtomorrow.com/products/women-linen-shorts-relaxed-sandy-beige', note:'Gerçek ürün · %50 keten, viskoz ve elastan karışımı.' },
@@ -157,7 +157,7 @@ export default function App() {
     const dress=pick('Elbise'), top=pick('Üst'), bottom=pick('Alt',top);
     const base=dress||top;
     const chosen: Item[] = dress ? [dress] : [top,bottom].filter((x):x is Item=>!!x);
-    if(base){const shoes=pick('Ayakkabı',base),bag=pick('Çanta',base);if(shoes)chosen.push(shoes);if(bag)chosen.push(bag);}
+    if(base){const outerwear = ['Kış','İlkbahar','Sonbahar'].includes(season) ? pick('Dış Giyim',base) : undefined; const shoes=pick('Ayakkabı',base),bag=pick('Çanta',base);if(outerwear)chosen.push(outerwear);if(shoes)chosen.push(shoes);if(bag)chosen.push(bag);}
     setLook(chosen); setTab('looks');
     if(chosen.length<2) notify('Akıllı öneriler için en az iki farklı kategoride ürün ekle.');
     else notify('Renk uyumu ve kullanım amacına göre kombin hazırlandı.');
@@ -221,7 +221,7 @@ export default function App() {
     link.download = (name.trim() || 'my-closet-urun').replace(/[^a-z0-9-_ğüşöçıİĞÜŞÖÇ ]/gi,'').trim().replace(/\s+/g,'-') + '.png';
     document.body.appendChild(link); link.click(); link.remove();
   };
-  const mannequinCategories: Category[] = ['Üst','Alt','Elbise','Ayakkabı','Çanta'];
+  const mannequinCategories: Category[] = ['Üst','Alt','Elbise','Dış Giyim','Ayakkabı','Çanta'];
   const chooseMannequinItem = (cat: Category, id: string) => setMannequinSelection(current => {
     const next = {...current}; if (id) next[cat] = id; else delete next[cat]; return next;
   });
