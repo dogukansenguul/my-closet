@@ -114,8 +114,9 @@ export default function VirtualTryOn({items}:Props){
    <div className="vton-actions"><button type="button" disabled={!selected||busy} onClick={saveResult}>Giydirilmiş görüntüyü kaydet</button></div>
   </div>
   {!selected&&<div className="vton-empty"><b>Henüz denemeye hazır üst ürün yok.</b><p>Gardırobuna bir üst veya dış giyim ürünü ekle ve arka planını kaldır. Fotoğrafın şeffaf PNG olması gerekir.</p></div>}
-  <div className="vton-privacy">Fotoğraflar cihazında işlenir. Giydirme motoru ve vücut algılama dosyaları ilk kullanımda indirilir; kişisel fotoğrafların herhangi bir sunucuya gönderilmez. En iyi sonuç için önden çekilmiş, tam boy ve kolları gövdeden hafif ayrık bir manken fotoğrafı kullan.</div>
+  <div className="vton-privacy">Kıyafet fotoğrafların cihazında işlenir ve hiçbir sunucuya gönderilmez. Vücut algılama dosyaları GitHub Pages üzerinden indirilir. Varsayılan manken fotoğrafı Pexels'ten gelir; kendi manken fotoğrafını seçersen yalnızca cihazında saklanır. En iyi sonuç için önden çekilmiş, tam boy ve kolları gövdeden hafif ayrık bir fotoğraf kullan.</div>
   {error&&<div className="vton-error">{error}</div>}
-  <div className="vton-disclaimer">İlk deneme motoru deneysel 2D kumaş yerleştirmesi kullanır. Şimdilik üst, dış giyim ve elbiseler desteklenir; pantolon, etek, ayakkabı, çanta, beden uyumu ve kumaş fiziği henüz desteklenmez. Ölçek ayarı yaklaşık yerleşimi düzeltir.</div>
+  <div className="vton-credit">Varsayılan manken fotoğrafı: Anna Shvets / Pexels · <a href="https://www.pexels.com/photo/sporty-tanned-woman-in-beige-activewear-standing-in-studio-5012101/" target="_blank" rel="noreferrer">Fotoğraf kaynağı</a></div>
+  <div className="vton-disclaimer">Açık kaynak TryOnIt motorunun deneysel 2D kumaş yerleştirmesi kullanılır. Üst, dış giyim ve elbiseler desteklenir; pantolon, etek, ayakkabı, çanta, doğal kumaş katlanması ve gerçek beden uyumu henüz desteklenmez. Bu bir ölçü/kalıp simülasyonu değildir.</div>
  </div>;
 }
