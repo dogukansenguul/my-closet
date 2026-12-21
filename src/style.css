@@ -46,3 +46,5 @@
 .mannequin-picker select{height:42px;border:1px solid #dedbd3;background:#fffdf9;padding:0 9px;border-radius:3px;font-size:10px;min-width:0}
 .bottom-nav{gap:0}
 .bottom-nav button{min-width:0;flex:1}
+
+.season-chips{padding-top:2px}.field-hint{font-size:9px;color:#918b80;line-height:1.5}
