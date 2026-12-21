@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Mannequin3D from './Mannequin3D';
+import PhotoCutoutEditor from './PhotoCutoutEditor';
 import { Heart, Plus, Search, Shirt, Sparkles, UserRound, X, Layers3, SlidersHorizontal, Trash2, Pencil, Bookmark, RefreshCw, ArrowLeftRight, Check, Camera, ShoppingBag, Download, PersonStanding } from 'lucide-react';
 
 type Category = 'Üst' | 'Alt' | 'Elbise' | 'Dış Giyim' | 'Ayakkabı' | 'Çanta' | 'Aksesuar';
@@ -93,6 +94,7 @@ export default function App() {
   const [bgStatus, setBgStatus] = useState('');
   const [pngReady, setPngReady] = useState(false);
   const [photoCutout, setPhotoCutout] = useState(false);
+  const [showManualCutout, setShowManualCutout] = useState(false);
   const [mannequinSelection, setMannequinSelection] = useState<Record<string,string>>({});
   const [backPhoto, setBackPhoto] = useState('');
   const [look, setLook] = useState<Item[]>([]);
@@ -286,7 +288,7 @@ export default function App() {
     </>}
     {showAdd && <div className="modal-backdrop" onClick={()=>setShowAdd(false)}><section className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><span className="eyebrow">{editing?'PARÇANI DÜZENLE':'KOLEKSİYONUNA EKLE'}</span><h2>{editing?'Ürünü düzenle':'Yeni parça'}</h2></div><button className="round-btn" onClick={()=>setShowAdd(false)}><X/></button></div>
       <div className="photo-pair"><button className="upload" onClick={()=>fileRef.current?.click()}>{photo?<img src={photo}/>:<><Camera/><b>Ön fotoğraf</b><span>Zorunlu</span></>}</button><button className="upload" onClick={()=>backRef.current?.click()}>{backPhoto?<img src={backPhoto}/>:<><Plus/><b>Arka fotoğraf</b><span>İsteğe bağlı</span></>}</button></div>
-      {photo && <div className="bg-editor"><div><span className="eyebrow">AI FOTOĞRAF STÜDYOSU</span><b>Ürünü arka plandan ayır</b><p>Yatak, koltuk veya oda gibi karmaşık arka planları AI modeliyle temizler. Fotoğraf cihazında işlenir; ilk kullanımda model dosyaları indirilir. Arka planı kaldırınca ürünün gerçek fotoğrafı Manken ekranında katman olarak görünür.</p></div><div className="bg-preview-wrap"><img className="bg-preview" src={photo} alt="Ürün fotoğrafı önizlemesi"/></div><button className="primary wide" disabled={bgBusy} onClick={removeBackground}>{bgBusy?'AI ile temizleniyor…':'AI ile arka planı kaldır'} <Sparkles size={14}/></button>{bgStatus && <p className="bg-status">{bgStatus}</p>}{pngReady && <button className="outline-btn" onClick={downloadProductPng}><Download size={15}/> Şeffaf PNG indir</button>}</div>}
+      {photo && <div className="bg-editor"><div><span className="eyebrow">AI FOTOĞRAF STÜDYOSU</span><b>Ürünü arka plandan ayır</b><p>Yatak, koltuk veya oda gibi karmaşık arka planları AI modeliyle temizler. Fotoğraf cihazında işlenir; ilk kullanımda model dosyaları indirilir. Arka planı kaldırınca ürünün gerçek fotoğrafı Manken ekranında katman olarak görünür.</p></div><div className="bg-preview-wrap"><img className="bg-preview" src={photo} alt="Ürün fotoğrafı önizlemesi"/></div><button className="primary wide" disabled={bgBusy} onClick={removeBackground}>{bgBusy?'AI ile temizleniyor…':'AI ile arka planı kaldır'} <Sparkles size={14}/></button>{bgStatus && <p className="bg-status">{bgStatus}</p>}<button type="button" className="outline-btn" onClick={()=>setShowManualCutout(v=>!v)}>{showManualCutout?'Elle düzenlemeyi kapat':'Elle arka plan temizle'}</button>{showManualCutout && <PhotoCutoutEditor image={photo} onClose={()=>setShowManualCutout(false)} onSave={png=>{setPhoto(png);setPngReady(true);setPhotoCutout(true);setShowManualCutout(false);setBgStatus('Elle temizleme kaydedildi. Şeffaf PNG hazır.');notify('Şeffaf görsel kaydedildi.');}}/>}{pngReady && <button className="outline-btn" onClick={downloadProductPng}><Download size={15}/> Şeffaf PNG indir</button>}</div>}
       <input ref={fileRef} hidden type="file" accept="image/*" onChange={e=>pickPhoto(e.target.files?.[0])}/><input ref={backRef} hidden type="file" accept="image/*" onChange={e=>pickPhoto(e.target.files?.[0],true)}/>
       <label>Ürün adı<input value={name} onChange={e=>setName(e.target.value)} placeholder="Örn. Beyaz oversize gömlek"/></label>
       <label>Marka (isteğe bağlı)<input value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Örn. Zara"/></label>
