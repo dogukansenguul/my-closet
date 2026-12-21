@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
-export type MannequinPiece = { id: string; name: string; category: string; color: string };
+export type MannequinPiece = { id: string; name: string; category: string; color: string; image?: string; cutout?: boolean };
 type Props = { pieces: MannequinPiece[] };
 
 const palette: Record<string, string> = {
@@ -122,7 +122,7 @@ export default function Mannequin3D({ pieces }: Props) {
       element.removeEventListener('pointerdown', down); element.removeEventListener('pointermove', move);
       element.removeEventListener('pointerup', up); element.removeEventListener('pointercancel', up);
       scene.traverse(object => {
-        if (object instanceof THREE.Mesh) { object.geometry.dispose(); const materials = Array.isArray(object.material) ? object.material : [object.material]; materials.forEach(m=>m.dispose()); }
+        if (object instanceof THREE.Mesh) { object.geometry.dispose(); const materials = Array.isArray(object.material) ? object.material : [object.material]; materials.forEach(m=>{ if ('map' in m && m.map) m.map.dispose(); m.dispose(); }); }
       });
       renderer.dispose(); renderer.domElement.remove(); rendererRef.current = null; sceneRef.current = null; avatarRef.current = null;
     };
@@ -145,21 +145,61 @@ export default function Mannequin3D({ pieces }: Props) {
     const shoes = pieces.find(p=>p.category==='Ayakkabı');
     const bag = pieces.find(p=>p.category==='Çanta');
     const shirt = dress || top;
-    if (shirt) {
+    if (shirt && !shirt.cutout) {
       const points = (dress ? [[.43,2.35],[.53,2.65],[.55,3.05],[.59,3.42],[.58,3.68],[.48,3.92],[.22,4.08]] : [[.34,2.62],[.45,2.78],[.49,3.08],[.57,3.38],[.59,3.63],[.48,3.91],[.22,4.08]]).map(([r,y])=>new THREE.Vector2(r,y));
       make(new THREE.LatheGeometry(points,40), colorFor(shirt.color),0,0,.012);
       for (const side of [-1,1]) make(new THREE.CylinderGeometry(.105,.085,.85,20),colorFor(shirt.color),side*.62,3.46,.015);
     }
-    if (coat) {
+    if (coat && !coat.cutout) {
       const points = [[.37,2.55],[.49,2.76],[.54,3.08],[.63,3.42],[.65,3.68],[.54,3.96],[.24,4.12]].map(([r,y])=>new THREE.Vector2(r,y));
       make(new THREE.LatheGeometry(points,40),colorFor(coat.color),0,0,.035);
       for (const side of [-1,1]) make(new THREE.CylinderGeometry(.13,.105,.92,20),colorFor(coat.color),side*.66,3.45,.025);
     }
-    if (!dress && pants) {
+    if (!dress && pants && !pants.cutout) {
       for (const side of [-1,1]) make(new THREE.CylinderGeometry(.205,.125,2.05,24),colorFor(pants.color),side*.245,1.48,.02);
     }
-    if (shoes) for (const side of [-1,1]) make(new THREE.BoxGeometry(.24,.16,.48),colorFor(shoes.color),side*.25,.2,.2);
-    if (bag) make(new THREE.BoxGeometry(.42,.5,.18),colorFor(bag.color),-.82,2.35,.18);
+    if (shoes && !shoes.cutout) for (const side of [-1,1]) make(new THREE.BoxGeometry(.24,.16,.48),colorFor(shoes.color),side*.25,.2,.2);
+    if (bag && !bag.cutout) make(new THREE.BoxGeometry(.42,.5,.18),colorFor(bag.color),-.82,2.35,.18);
+
+    // Background-removed wardrobe photos are kept as local data URLs and displayed
+    // as front-facing image layers. They are intentionally not presented as cloth simulation.
+    const photoLayers: Array<{ item: MannequinPiece; y: number; maxHeight: number; maxWidth: number; x?: number }> = [
+      ...(shirt?.cutout ? [{ item: shirt, y: dress ? 2.95 : 3.34, maxHeight: dress ? 2.55 : 1.55, maxWidth: dress ? 1.48 : 1.32 }] : []),
+      ...(!dress && pants?.cutout ? [{ item: pants, y: 1.42, maxHeight: 1.95, maxWidth: 1.08 }] : []),
+      ...(coat?.cutout ? [{ item: coat, y: 3.28, maxHeight: 1.9, maxWidth: 1.48 }] : []),
+      ...(shoes?.cutout ? [{ item: shoes, y: .22, maxHeight: .48, maxWidth: .92 }] : []),
+      ...(bag?.cutout ? [{ item: bag, y: 2.42, maxHeight: .76, maxWidth: .72, x: -.78 }] : [])
+    ];
+    const loader = new THREE.TextureLoader();
+    for (const layer of photoLayers) {
+      if (!layer.item.image) continue;
+      loader.load(layer.item.image, texture => {
+        const image = texture.image as { width?: number; height?: number };
+        const width = image.width || 1;
+        const height = image.height || 1;
+        const aspect = width / height;
+        let planeHeight = layer.maxHeight;
+        let planeWidth = planeHeight * aspect;
+        if (planeWidth > layer.maxWidth) {
+          planeWidth = layer.maxWidth;
+          planeHeight = planeWidth / aspect;
+        }
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = 2;
+        const material = new THREE.MeshBasicMaterial({
+          map: texture, transparent: true, alphaTest: .025,
+          side: THREE.DoubleSide, depthWrite: false
+        });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(planeWidth, planeHeight), material);
+        mesh.position.set(layer.x || 0, layer.y, .24);
+        mesh.renderOrder = 5;
+        mesh.name = 'cutout-photo-layer';
+        mesh.userData.wardrobeTexture = texture;
+        group.add(mesh);
+      }, undefined, () => {
+        // A failed or blocked image leaves the color-based 3D garment visible.
+      });
+    }
   }, [pieces]);
 
   return <div className="mannequin-3d-wrap">
