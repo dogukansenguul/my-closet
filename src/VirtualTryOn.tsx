@@ -3,7 +3,7 @@ import { createTryOnEngine, type TryOnEngine } from '@tryonit/web';
 
 type TryOnItem = { id:string; name:string; category:string; image:string; cutout?:boolean };
 type Props = { items:TryOnItem[] };
-const DEFAULT_MODEL = 'https://images.pexels.com/photos/5012103/pexels-photo-5012103.jpeg?auto=compress&cs=tinysrgb&w=1000';
+const DEFAULT_MODEL = 'https://images.pexels.com/photos/5012101/pexels-photo-5012101.jpeg?auto=compress&cs=tinysrgb&w=1000';
 const MODEL_KEY = 'my-closet-tryon-model-v1';
 
 function imageData(file:File):Promise<string>{
@@ -42,7 +42,7 @@ export default function VirtualTryOn({items}:Props){
  const [error,setError]=useState('');
  const [busy,setBusy]=useState(false);
  const [fit,setFit]=useState(1.04);
- const tops=useMemo(()=>items.filter(i=>(i.category==='Üst'||i.category==='Dış Giyim')&&i.cutout&&i.image),[items]);
+ const tops=useMemo(()=>items.filter(i=>(i.category==='Üst'||i.category==='Dış Giyim'||i.category==='Elbise')&&i.cutout&&i.image),[items]);
  const selected=tops.find(i=>i.id===selectedId)||tops[0]||null;
 
  useEffect(()=>{
@@ -102,7 +102,7 @@ export default function VirtualTryOn({items}:Props){
    <div className="vton-status">{busy?'Hazırlanıyor…':status}</div>
   </div>
   <div className="vton-controls">
-   <label className="vton-field">Üst / dış giyim
+   <label className="vton-field">Üst / dış giyim / elbise
     <select value={selected?.id||''} onChange={e=>setSelectedId(e.target.value)}>
      {tops.length===0&&<option value="">Arka planı temizlenmiş ürün yok</option>}
      {tops.map(i=><option value={i.id} key={i.id}>{i.name}</option>)}
@@ -114,6 +114,6 @@ export default function VirtualTryOn({items}:Props){
   {!selected&&<div className="vton-empty"><b>Henüz denemeye hazır üst ürün yok.</b><p>Gardırobuna bir üst veya dış giyim ürünü ekle ve arka planını kaldır. Fotoğrafın şeffaf PNG olması gerekir.</p></div>}
   <div className="vton-privacy">Fotoğraflar cihazında işlenir. Giydirme motoru ve vücut algılama dosyaları ilk kullanımda indirilir; kişisel fotoğrafların herhangi bir sunucuya gönderilmez. En iyi sonuç için önden çekilmiş, tam boy ve kolları gövdeden hafif ayrık bir manken fotoğrafı kullan.</div>
   {error&&<div className="vton-error">{error}</div>}
-  <div className="vton-disclaimer">İlk deneme motoru deneysel 2D kumaş yerleştirmesi kullanır. Şimdilik üst ve dış giyim desteklenir; alt giyim, elbise, beden uyumu ve kumaş fiziği henüz desteklenmez. Ölçek ayarı yaklaşık yerleşimi düzeltir.</div>
+  <div className="vton-disclaimer">İlk deneme motoru deneysel 2D kumaş yerleştirmesi kullanır. Şimdilik üst, dış giyim ve elbiseler desteklenir; pantolon, etek, ayakkabı, çanta, beden uyumu ve kumaş fiziği henüz desteklenmez. Ölçek ayarı yaklaşık yerleşimi düzeltir.</div>
  </div>;
 }
