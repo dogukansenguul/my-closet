@@ -24,6 +24,7 @@ jobs:
           mkdir -p public/models public/wasm
           cp -R node_modules/@mediapipe/tasks-vision/wasm/. public/wasm/
           curl -L --fail --silent --show-error https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task -o public/models/pose_landmarker_lite.task
+          curl -L --fail --silent --show-error 'https://images.pexels.com/photos/5012101/pexels-photo-5012101.jpeg?auto=compress&cs=tinysrgb&w=1000' -o public/model-default.jpg
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
