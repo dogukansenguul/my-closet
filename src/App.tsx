@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Heart, Plus, Search, Shirt, Sparkles, UserRound, X, Layers3, SlidersHorizontal, Trash2, Pencil, Bookmark, RefreshCw, ArrowLeftRight, Check, Camera, ShoppingBag, Download, PersonStanding } from 'lucide-react';
 
 type Category = 'Üst' | 'Alt' | 'Elbise' | 'Ayakkabı' | 'Çanta' | 'Aksesuar';
-type Item = { id: string; name: string; category: Category; color: string; image: string; backImage?: string; favorite: boolean; brand?: string; note?: string; demo?: boolean; source?: string; size?: string; fabric?: string; price?: string; wearCount?: number; lastWorn?: number };
+type Season = 'Yazlık' | 'Kışlık' | 'İlkbahar / Sonbahar' | 'Dört mevsim';
+const seasons: Season[] = ['Yazlık', 'Kışlık', 'İlkbahar / Sonbahar', 'Dört mevsim'];
+type Item = { id: string; name: string; category: Category; season?: Season; color: string; image: string; backImage?: string; favorite: boolean; brand?: string; note?: string; demo?: boolean; source?: string; size?: string; fabric?: string; price?: string; wearCount?: number; lastWorn?: number };
 type SavedLook = { id: string; name: string; itemIds: string[]; createdAt: number };
 type PlannedLook = { id: string; date: string; occasion: string; itemIds: string[] };
 type Tab = 'home'|'wardrobe'|'looks'|'favorites'|'planner'|'profile'|'mannequin';
@@ -69,6 +71,8 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
   const [filter, setFilter] = useState('Tümü');
+  const [wardrobeSeason, setWardrobeSeason] = useState('Tüm mevsimler');
+  const [itemSeason, setItemSeason] = useState<Season>('Dört mevsim');
   const [colorFilter, setColorFilter] = useState('Tüm renkler');
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -126,13 +130,13 @@ export default function App() {
     setItems(next);
     try { await writeItems(next); } catch { localStorage.setItem('my-closet-items', JSON.stringify(next)); notify('Tarayıcı depolaması kullanılıyor.'); }
   };
-  const visible = useMemo(() => items.filter(i => (filter === 'Tümü' || i.category === filter) && (colorFilter === 'Tüm renkler' || i.color === colorFilter) && (i.name + i.color + (i.brand || '')).toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'))), [items, filter, colorFilter, search]);
+  const visible = useMemo(() => items.filter(i => (filter === 'Tümü' || i.category === filter) && (wardrobeSeason === 'Tüm mevsimler' || (i.season || 'Dört mevsim') === wardrobeSeason) && (colorFilter === 'Tüm renkler' || i.color === colorFilter) && (i.name + i.color + (i.brand || '')).toLocaleLowerCase('tr').includes(search.toLocaleLowerCase('tr'))), [items, filter, wardrobeSeason, colorFilter, search]);
   const colors = useMemo(() => ['Tüm renkler', ...Array.from(new Set(items.map(i => i.color))).sort()], [items]);
-  const openNew = () => { setEditing(null); setName(''); setBrand(''); setCategory('Üst'); setColor('Siyah'); setNote(''); setSize(''); setFabric(''); setPrice(''); setPhoto(''); setBackPhoto(''); setShowAdd(true); };
-  const openEdit = (item: Item) => { setEditing(item); setName(item.name); setBrand(item.brand || ''); setCategory(item.category); setColor(item.color); setNote(item.note || ''); setSize(item.size || ''); setFabric(item.fabric || ''); setPrice(item.price || ''); setPhoto(item.image); setBackPhoto(item.backImage || ''); setShowAdd(true); };
+  const openNew = () => { setEditing(null); setName(''); setBrand(''); setCategory('Üst'); setColor('Siyah'); setNote(''); setSize(''); setFabric(''); setPrice(''); setItemSeason('Dört mevsim'); setPhoto(''); setBackPhoto(''); setShowAdd(true); };
+  const openEdit = (item: Item) => { setEditing(item); setName(item.name); setBrand(item.brand || ''); setCategory(item.category); setColor(item.color); setNote(item.note || ''); setSize(item.size || ''); setFabric(item.fabric || ''); setPrice(item.price || ''); setItemSeason(item.season || 'Dört mevsim'); setPhoto(item.image); setBackPhoto(item.backImage || ''); setShowAdd(true); };
   const addItem = async () => {
     if (!name.trim() || !photo) return;
-    const nextItem: Item = { id: editing?.id || crypto.randomUUID(), name: name.trim(), brand: brand.trim(), category, color, note: note.trim(), size: size.trim(), fabric: fabric.trim(), price: price.trim(), wearCount: editing?.wearCount || 0, lastWorn: editing?.lastWorn, image: photo, backImage: backPhoto || undefined, favorite: editing?.favorite || false };
+    const nextItem: Item = { id: editing?.id || crypto.randomUUID(), name: name.trim(), brand: brand.trim(), category, season: itemSeason, color, note: note.trim(), size: size.trim(), fabric: fabric.trim(), price: price.trim(), wearCount: editing?.wearCount || 0, lastWorn: editing?.lastWorn, image: photo, backImage: backPhoto || undefined, favorite: editing?.favorite || false };
     const next = editing ? items.map(i => i.id === editing.id ? nextItem : i) : [nextItem, ...items];
     await save(next); setShowAdd(false); setTab('wardrobe'); notify(editing ? 'Parça güncellendi.' : 'Gardırobuna eklendi.');
   };
@@ -148,7 +152,8 @@ export default function App() {
       if (season==='Kış' && ['yün','kaşmir','triko','kazak'].some(x=>(a.fabric||'').toLocaleLowerCase('tr').includes(x))) n+=3;
       return n;
     };
-    const pick = (cat: Category, ref?: Item) => items.filter(i=>i.category===cat).sort((a,b)=>(ref?score(b,ref)-score(a,ref):0)+Math.random()-.5)[0];
+    const allowedSeasons = season === 'Yaz' ? ['Yazlık', 'Dört mevsim'] : season === 'Kış' ? ['Kışlık', 'Dört mevsim'] : season === 'İlkbahar' || season === 'Sonbahar' ? ['İlkbahar / Sonbahar', 'Dört mevsim'] : seasons;
+    const pick = (cat: Category, ref?: Item) => items.filter(i=>i.category===cat && (season==='Mevsim fark etmez' || allowedSeasons.includes(i.season || 'Dört mevsim'))).sort((a,b)=>(ref?score(b,ref)-score(a,ref):0)+Math.random()-.5)[0];
     const dress=pick('Elbise'), top=pick('Üst'), bottom=pick('Alt',top);
     const base=dress||top;
     const chosen: Item[] = dress ? [dress] : [top,bottom].filter((x):x is Item=>!!x);
@@ -242,6 +247,7 @@ export default function App() {
       <div className="page-title"><span className="eyebrow">KOLEKSİYONUN</span><h2>Gardırobun</h2><p>{items.length} parça · Hepsi tek yerde</p></div>
       <div className="searchbar"><Search size={17}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Ürün, marka veya renk ara…"/><button onClick={()=>{setFilter('Tümü');setColorFilter('Tüm renkler');setSearch('');}} aria-label="Filtreleri temizle"><SlidersHorizontal size={17}/></button></div>
       <div className="chips">{['Tümü',...categories].map(c=><button key={c} className={filter===c?'active':''} onClick={()=>setFilter(c)}>{c}</button>)}</div>
+      <div className="chips season-chips">{['Tüm mevsimler',...seasons].map(s=><button key={s} className={wardrobeSeason===s?'active':''} onClick={()=>setWardrobeSeason(s)}>{s}</button>)}</div>
       <div className="color-filter"><span>RENK</span><select value={colorFilter} onChange={e=>setColorFilter(e.target.value)}>{colors.map(c=><option key={c}>{c}</option>)}</select></div>
       <div className="item-grid">{visible.map(i=><article className="item-card" key={i.id}><div className="item-photo"><img src={i.image} alt={i.name}/>{i.demo && <span className="demo-tag">ÖRNEK</span>}<button className="heart" onClick={()=>toggleFavorite(i.id)} aria-label="Favori"><Heart size={17} fill={i.favorite?'currentColor':'none'}/></button><button className="edit-item" onClick={()=>openEdit(i)} aria-label="Düzenle"><Pencil size={14}/></button></div><div className="item-info"><b>{i.name}</b><span>{i.brand ? i.brand+' · ' : ''}{i.category} · {i.color}</span><small className="wear-count">{i.wearCount||0} kez giyildi</small><button className="worn-btn" onClick={()=>markWorn(i.id)}>Bugün giydim <Check size={12}/></button>{i.source && <a href={i.source} target="_blank" rel="noreferrer">Ürün sayfası <ShoppingBag size={11}/></a>}</div></article>)}</div>
       {visible.length===0 && <div className="empty"><Layers3 size={30}/><b>Aradığın parça bulunamadı</b><span>Filtreleri temizle veya yeni ürün ekle.</span><button onClick={openNew}>Ürün ekle <Plus size={15}/></button></div>}
@@ -274,6 +280,7 @@ export default function App() {
       <label>Ürün adı<input value={name} onChange={e=>setName(e.target.value)} placeholder="Örn. Beyaz oversize gömlek"/></label>
       <label>Marka (isteğe bağlı)<input value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Örn. Zara"/></label>
       <div className="form-row"><label>Kategori<select value={category} onChange={e=>setCategory(e.target.value as Category)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Renk<input value={color} onChange={e=>setColor(e.target.value)} placeholder="Örn. Krem"/></label></div>
+      <label>Mevsim<select value={itemSeason} onChange={e=>setItemSeason(e.target.value as Season)}>{seasons.map(s=><option key={s}>{s}</option>)}</select><small className="field-hint">Kot pantolon gibi ürünleri Dört mevsim olarak işaretleyebilirsin.</small></label>
       <div className="form-row"><label>Beden<input value={size} onChange={e=>setSize(e.target.value)} placeholder="Örn. M / 38"/></label><label>Kumaş<input value={fabric} onChange={e=>setFabric(e.target.value)} placeholder="Örn. Keten"/></label></div><label>Fiyat (isteğe bağlı)<input value={price} onChange={e=>setPrice(e.target.value)} placeholder="Örn. 1.250 TL"/></label><label>Notlar<input value={note} onChange={e=>setNote(e.target.value)} placeholder="Bakım, kombin veya kullanım notu"/></label>
       <button className="primary wide" disabled={!name.trim()||!photo} onClick={addItem}>{editing?'Değişiklikleri kaydet':'Gardıroba ekle'} <Check size={16}/></button>
       {editing && <button className="danger-button" onClick={()=>removeItem(editing.id)}><Trash2 size={15}/> Bu parçayı sil</button>}
