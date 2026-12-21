@@ -5,7 +5,7 @@ type TryOnItem = { id:string; name:string; category:string; image:string; cutout
 type Props = { items:TryOnItem[] };
 type AnchorKey = 'leftShoulder'|'rightShoulder'|'leftHip'|'rightHip';
 type AnchorMap = Record<AnchorKey,[number,number]>;
-const DEFAULT_MODEL = 'https://images.pexels.com/photos/5012101/pexels-photo-5012101.jpeg?auto=compress&cs=tinysrgb&w=1000';
+const DEFAULT_MODEL = `${import.meta.env.BASE_URL}model-default.jpg`;
 const MODEL_KEY = 'my-closet-tryon-model-v1';
 const EMPTY_PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lWQAAAAASUVORK5CYII=';
 const DEFAULT_ANCHORS:AnchorMap = {
@@ -164,7 +164,7 @@ export default function VirtualTryOn({items}:Props){
    <div className="vton-actions"><button type="button" className="vton-secondary" onClick={()=>{setDraftAnchors(anchors);setCalibrating(false);}}>Vazgeç</button><button type="button" onClick={()=>{setAnchors(draftAnchors);localStorage.setItem('my-closet-vton-anchors-'+selected.id,JSON.stringify(draftAnchors));setCalibrating(false);}}>Noktaları kaydet</button></div>
   </div>}
   {!selected&&<div className="vton-empty"><b>Henüz denemeye hazır ürün yok.</b><p>Gardırobuna bir üst, dış giyim veya elbise ekle ve arka planını kaldır. Fotoğrafın şeffaf PNG olması gerekir.</p></div>}
-  <div className="vton-privacy">Kıyafet fotoğrafların cihazında işlenir ve hiçbir sunucuya gönderilmez. Vücut algılama dosyaları GitHub Pages üzerinden indirilir. Varsayılan manken fotoğrafı Pexels'ten gelir; kendi manken fotoğrafını seçersen yalnızca cihazında saklanır. En iyi sonuç için önden çekilmiş, tam boy ve kolları gövdeden hafif ayrık bir fotoğraf kullan.</div>
+  <div className="vton-privacy">Kıyafet fotoğrafların cihazında işlenir ve hiçbir sunucuya gönderilmez. Vücut algılama dosyaları GitHub Pages üzerinden indirilir. Varsayılan manken fotoğrafı GitHub Pages üzerinden sunulur; kendi manken fotoğrafını seçersen yalnızca cihazında saklanır. En iyi sonuç için önden çekilmiş, tam boy ve kolları gövdeden hafif ayrık bir fotoğraf kullan.</div>
   {error&&<div className="vton-error">{error}</div>}
   <div className="vton-credit">Varsayılan manken fotoğrafı: Anna Shvets / Pexels · <a href="https://www.pexels.com/photo/sporty-tanned-woman-in-beige-activewear-standing-in-studio-5012101/" target="_blank" rel="noreferrer">Fotoğraf kaynağı</a></div>
   <div className="vton-disclaimer">Açık kaynak TryOnIt motorunun deneysel 2D kumaş yerleştirmesi kullanılır. Üst, dış giyim ve elbiseler desteklenir; pantolon, etek, ayakkabı, çanta, doğal kumaş katlanması ve gerçek beden uyumu henüz desteklenmez. Bu bir ölçü/kalıp simülasyonu değildir.</div>
