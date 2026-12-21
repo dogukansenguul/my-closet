@@ -7,12 +7,12 @@ type SavedLook = { id: string; name: string; itemIds: string[]; createdAt: numbe
 type Tab = 'home'|'wardrobe'|'looks'|'favorites'|'profile';
 const categories: Category[] = ['Üst', 'Alt', 'Elbise', 'Ayakkabı', 'Çanta', 'Aksesuar'];
 const demoItems: Item[] = [
-  { id:'demo-shirt', name:'Linen Shirt · Sandy Beige', brand:'SHAPING NEW TOMORROW', category:'Üst', color:'Bej', image:'https://shapingnewtomorrow.com/cdn/shop/files/WomensLinenLongSleeveShirt_SandyBeige_3.jpg?v=1746613342', favorite:true, demo:true, source:'https://shapingnewtomorrow.com/collections/women-shirts/products/women-linen-shirt-sandy-beige', note:'Gerçek ürün · Ürün görseli ve ürün sayfası mağazadan.' },
-  { id:'demo-pants', name:'Bej wide-leg pantolon', brand:'Örnek ürün', category:'Alt', color:'Bej', image:'https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=800&auto=format&fit=crop&q=85', favorite:false, demo:true, note:'Kombin denemesi için örnek katalog parçası.' },
+  { id:'demo-shirt', name:'Linen Shirt · Sandy Beige', brand:'SHAPING NEW TOMORROW', category:'Üst', color:'Bej', image:'https://shapingnewtomorrow.com/cdn/shop/files/WomensLinenLongSleeveShirt_SandyBeige_3.jpg?v=1746613342', favorite:true, source:'https://shapingnewtomorrow.com/collections/women-shirts/products/women-linen-shirt-sandy-beige', note:'Gerçek ürün · Ürün görseli ve ürün sayfası mağazadan.' },
+  { id:'demo-pants', name:'Linen Shorts · Sandy Beige', brand:'SHAPING NEW TOMORROW', category:'Alt', color:'Bej', image:'https://shapingnewtomorrow.com/cdn/shop/files/LinenShortsRelaxed_SandyBeige_3.jpg?v=1746613334&width=800', favorite:false, source:'https://shapingnewtomorrow.com/products/women-linen-shorts-relaxed-sandy-beige', note:'Gerçek ürün · %50 keten, viskoz ve elastan karışımı.' },
   { id:'demo-dress', name:'Siyah midi elbise', brand:'Örnek ürün', category:'Elbise', color:'Siyah', image:'https://images.unsplash.com/photo-1566174053879-31528523f8ae?w=800&auto=format&fit=crop&q=85', favorite:false, demo:true },
   { id:'demo-shoes', name:'Minimal deri loafer', brand:'Örnek ürün', category:'Ayakkabı', color:'Siyah', image:'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=800&auto=format&fit=crop&q=85', favorite:false, demo:true },
   { id:'demo-bag', name:'Deri omuz çantası', brand:'Örnek ürün', category:'Çanta', color:'Kahverengi', image:'https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=800&auto=format&fit=crop&q=85', favorite:false, demo:true },
-  { id:'demo-knit', name:'Krem dokulu triko', brand:'Örnek ürün', category:'Üst', color:'Krem', image:'https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=800&auto=format&fit=crop&q=85', favorite:false, demo:true }
+  { id:'demo-knit', name:'Structured Knit Top · Navy', brand:'SHAPING NEW TOMORROW', category:'Üst', color:'Lacivert', image:'https://shapingnewtomorrow.com/cdn/shop/files/WomansStructuredKnitTop_Navy_2.jpg?v=1746613343&width=800', favorite:false, source:'https://shapingnewtomorrow.com/products/women-structured-knit-top-navy', note:'Gerçek ürün · Modal ve pamuk karışımı dokulu triko.' }
 ];
 const DB_NAME = 'my-closet-db';
 const STORE = 'items';
