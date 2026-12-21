@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Heart, Plus, Search, Shirt, Sparkles, UserRound, X, Layers3, SlidersHorizontal, Trash2, Pencil, Bookmark, RefreshCw, ArrowLeftRight, Check, Camera, ShoppingBag } from 'lucide-react';
+import { Heart, Plus, Search, Shirt, Sparkles, UserRound, X, Layers3, SlidersHorizontal, Trash2, Pencil, Bookmark, RefreshCw, ArrowLeftRight, Check, Camera, ShoppingBag, Download, PersonStanding } from 'lucide-react';
 
 type Category = 'Üst' | 'Alt' | 'Elbise' | 'Ayakkabı' | 'Çanta' | 'Aksesuar';
 type Item = { id: string; name: string; category: Category; color: string; image: string; backImage?: string; favorite: boolean; brand?: string; note?: string; demo?: boolean; source?: string; size?: string; fabric?: string; price?: string; wearCount?: number; lastWorn?: number };
 type SavedLook = { id: string; name: string; itemIds: string[]; createdAt: number };
 type PlannedLook = { id: string; date: string; occasion: string; itemIds: string[] };
-type Tab = 'home'|'wardrobe'|'looks'|'favorites'|'planner'|'profile';
+type Tab = 'home'|'wardrobe'|'looks'|'favorites'|'planner'|'profile'|'mannequin';
 const categories: Category[] = ['Üst', 'Alt', 'Elbise', 'Ayakkabı', 'Çanta', 'Aksesuar'];
 const demoItems: Item[] = [
   { id:'demo-shirt', name:'Linen Shirt · Sandy Beige', brand:'SHAPING NEW TOMORROW', category:'Üst', color:'Bej', image:'https://shapingnewtomorrow.com/cdn/shop/files/WomensLinenLongSleeveShirt_SandyBeige_3.jpg?v=1746613342', favorite:true, source:'https://shapingnewtomorrow.com/collections/women-shirts/products/women-linen-shirt-sandy-beige', note:'Gerçek ürün · Ürün görseli ve ürün sayfası mağazadan.' },
@@ -84,10 +84,10 @@ export default function App() {
   const [styleOccasion, setStyleOccasion] = useState('Günlük');
   const [season, setSeason] = useState('Mevsim fark etmez');
   const [photo, setPhoto] = useState('');
-  const [bgSample, setBgSample] = useState<[number,number,number] | null>(null);
-  const [bgTolerance, setBgTolerance] = useState(38);
   const [bgBusy, setBgBusy] = useState(false);
-  const photoPreviewRef = useRef<HTMLImageElement>(null);
+  const [bgStatus, setBgStatus] = useState('');
+  const [pngReady, setPngReady] = useState(false);
+  const [mannequinSelection, setMannequinSelection] = useState<Record<string,string>>({});
   const [backPhoto, setBackPhoto] = useState('');
   const [look, setLook] = useState<Item[]>([]);
   const [looks, setLooks] = useState<SavedLook[]>(readLooks);
@@ -103,6 +103,7 @@ export default function App() {
   const [toast, setToast] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const backRef = useRef<HTMLInputElement>(null);
+  const segmenterRef = useRef<any>(null);
 
   useEffect(() => {
     (async () => {
@@ -172,34 +173,55 @@ export default function App() {
     setLooks(next); localStorage.setItem('my-closet-looks', JSON.stringify(next)); setShowLookSave(false); notify('Kombin kaydedildi.');
   };
   const loadLook = (saved: SavedLook) => { setLook(saved.itemIds.map(id => items.find(i => i.id === id)).filter(Boolean) as Item[]); setTab('looks'); };
-  const pickPhoto = async (file?: File, back = false) => { if (!file) return; try { const data = await imageToData(file); back ? setBackPhoto(data) : (setPhoto(data), setBgSample(null)); } catch { notify('Fotoğraf yüklenemedi.'); } };
-  const sampleBackground = (event: React.MouseEvent<HTMLImageElement>) => {
-    const img = photoPreviewRef.current; if (!img) return;
-    const rect = img.getBoundingClientRect();
-    const x = Math.max(0, Math.min(img.naturalWidth - 1, Math.floor((event.clientX - rect.left) * img.naturalWidth / rect.width)));
-    const y = Math.max(0, Math.min(img.naturalHeight - 1, Math.floor((event.clientY - rect.top) * img.naturalHeight / rect.height)));
-    const canvas = document.createElement('canvas'); canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
-    const ctx = canvas.getContext('2d'); if (!ctx) return; ctx.drawImage(img,0,0);
-    const pixel = ctx.getImageData(x,y,1,1).data; setBgSample([pixel[0],pixel[1],pixel[2]]);
-  };
+  const pickPhoto = async (file?: File, back = false) => { if (!file) return; try { const data = await imageToData(file); back ? setBackPhoto(data) : (setPhoto(data), setPngReady(false)); } catch { notify('Fotoğraf yüklenemedi.'); } };
   const removeBackground = async () => {
-    if (!photo || !bgSample || bgBusy) return;
-    setBgBusy(true);
+    if (!photo || bgBusy) return;
+    setBgBusy(true); setBgStatus('AI modeli hazırlanıyor…');
+    let objectUrl = '';
     try {
-      const img = new Image(); img.src = photo; await new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(new Error('Fotoğraf açılamadı.'));});
-      const canvas=document.createElement('canvas'); canvas.width=img.naturalWidth; canvas.height=img.naturalHeight;
-      const ctx=canvas.getContext('2d'); if(!ctx) throw new Error('Canvas kullanılamıyor.');
-      ctx.drawImage(img,0,0); const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
-      const {data}=frame, w=canvas.width, h=canvas.height, [r,g,b]=bgSample, limit=bgTolerance*bgTolerance*3;
-      const seen=new Uint8Array(w*h), queue=new Int32Array(w*h); let head=0,tail=0;
-      const matches=(idx:number)=>{const p=idx*4,dr=data[p]-r,dg=data[p+1]-g,db=data[p+2]-b;return dr*dr+dg*dg+db*db<=limit;};
-      const add=(idx:number)=>{if(!seen[idx]&&matches(idx)){seen[idx]=1;queue[tail++]=idx;}};
-      for(let x=0;x<w;x++){add(x);add((h-1)*w+x);} for(let y=1;y<h-1;y++){add(y*w);add(y*w+w-1);}
-      while(head<tail){const idx=queue[head++];data[idx*4+3]=0;const x=idx%w,y=(idx/w)|0;if(x>0)add(idx-1);if(x<w-1)add(idx+1);if(y>0)add(idx-w);if(y<h-1)add(idx+w);}
-      ctx.putImageData(frame,0,0); setPhoto(canvas.toDataURL('image/png')); setBgSample(null); notify('Arka plan temizlendi. Şeffaf PNG hazır.');
-    } catch { notify('Arka plan temizlenemedi. Daha küçük bir fotoğraf dene.'); }
-    finally { setBgBusy(false); }
+      if (!segmenterRef.current) {
+        const { pipeline, env } = await import('@huggingface/transformers');
+        env.allowLocalModels = false;
+        env.useBrowserCache = true;
+        segmenterRef.current = await pipeline('background-removal', 'onnx-community/ormbg-ONNX', {
+          progress_callback: (info: any) => {
+            if (info?.status === 'progress' && info?.file) setBgStatus('AI modeli indiriliyor: ' + Math.round(info.progress || 0) + '%');
+            else if (info?.status === 'done') setBgStatus('Model hazır, ürün ayrıştırılıyor…');
+          }
+        });
+      }
+      setBgStatus('Ürün fotoğraftan ayrıştırılıyor…');
+      const response = await fetch(photo);
+      const sourceBlob = await response.blob();
+      objectUrl = URL.createObjectURL(sourceBlob);
+      const output = await segmenterRef.current([objectUrl]);
+      if (!output?.[0]) throw new Error('Model çıktı üretemedi.');
+      const canvas = output[0].toCanvas();
+      const png = canvas.toDataURL('image/png');
+      if (!png.startsWith('data:image/png')) throw new Error('PNG oluşturulamadı.');
+      setPhoto(png); setPngReady(true); setBgStatus('Arka plan kaldırıldı. Şeffaf PNG hazır.');
+      notify('Ürün arka plandan ayrıldı.');
+    } catch (error) {
+      console.error(error);
+      setBgStatus('İşlem tamamlanamadı. İnternet bağlantını kontrol edip tekrar dene.');
+      notify('AI arka plan temizleme başarısız oldu.');
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setBgBusy(false);
+    }
   };
+  const downloadProductPng = () => {
+    if (!photo || !pngReady) return;
+    const link = document.createElement('a'); link.href = photo;
+    link.download = (name.trim() || 'my-closet-urun').replace(/[^a-z0-9-_ğüşöçıİĞÜŞÖÇ ]/gi,'').trim().replace(/\s+/g,'-') + '.png';
+    document.body.appendChild(link); link.click(); link.remove();
+  };
+  const mannequinCategories: Category[] = ['Üst','Alt','Elbise','Ayakkabı','Çanta'];
+  const chooseMannequinItem = (cat: Category, id: string) => setMannequinSelection(current => {
+    const next = {...current}; if (id) next[cat] = id; else delete next[cat]; return next;
+  });
+  const mannequinLayers = mannequinCategories.map(cat => ({cat, item: items.find(item => item.id === mannequinSelection[cat])})).filter(x => x.item);
+
 
   return <main className="app-shell">
     <header className="topbar">
@@ -226,6 +248,7 @@ export default function App() {
     </section>}
     {tab === 'favorites' && <section className="page"><div className="page-title"><span className="eyebrow">SEÇTİKLERİN</span><h2>Favoriler</h2><p>{items.filter(i=>i.favorite).length} favori parça</p></div><div className="item-grid">{items.filter(i=>i.favorite).map(i=><article className="item-card" key={i.id}><div className="item-photo"><img src={i.image} alt={i.name}/><button className="heart" onClick={()=>toggleFavorite(i.id)}><Heart fill="currentColor" size={17}/></button><button className="edit-item" onClick={()=>openEdit(i)}><Pencil size={14}/></button></div><div className="item-info"><b>{i.name}</b><span>{i.category} · {i.color}</span></div></article>)}</div>{!items.some(i=>i.favorite)&&<div className="empty"><Heart/><b>Henüz favorin yok</b><span>Beğendiğin parçaların kalbine dokun.</span></div>}</section>}
     {tab === 'looks' && <section className="page"><div className="page-title"><span className="eyebrow">STİL LABORATUVARI</span><h2>Kombin stüdyosu</h2><p>Gardırobundaki parçalardan yeni fikirler.</p></div><div className="smart-controls"><div><span className="eyebrow">AKILLI STİL FİLTRESİ</span><b>Kombin hangi ana uygun?</b></div><div className="form-row"><label>Kullanım<select value={styleOccasion} onChange={e=>setStyleOccasion(e.target.value)}><option>Günlük</option><option>Ofis</option><option>Davet</option><option>Hafta sonu</option></select></label><label>Mevsim<select value={season} onChange={e=>setSeason(e.target.value)}><option>Mevsim fark etmez</option><option>İlkbahar</option><option>Yaz</option><option>Sonbahar</option><option>Kış</option></select></label></div><p>Renk uyumu ve ürün kumaş bilgileri önerilerde dikkate alınır.</p></div><div className="look-stage">{look.length ? look.map(i=><div className="look-piece" key={i.id}><img src={i.image} alt={i.name}/><span>{i.name}</span></div>) : <div className="empty"><Sparkles size={32}/><b>İlk kombinini oluşturalım</b><span>Gardırobuna birkaç farklı kategori ekle.</span></div>}</div><div className="look-actions"><button className="primary" onClick={makeLook}><RefreshCw size={15}/> Yeni öneri</button><button className="outline-btn" disabled={!look.length} onClick={()=>setShowLookSave(true)}><Bookmark size={15}/> Kombini kaydet</button><button className="outline-btn" disabled={!look.length} onClick={()=>setTab('planner')}>Takvime planla</button></div><div className="section-heading"><div><span className="eyebrow">KOLEKSİYON</span><h2>Kayıtlı kombinlerin</h2></div></div>{looks.map(l=><button className="saved-look" key={l.id} onClick={()=>loadLook(l)}><span><b>{l.name}</b><small>{l.itemIds.length} parça · {new Date(l.createdAt).toLocaleDateString('tr-TR')}</small></span><ArrowLeftRight size={17}/></button>)}</section>}
+    {tab === 'mannequin' && <section className="page"><div className="page-title"><span className="eyebrow">DİJİTAL DENEME ALANI</span><h2>Sanal manken</h2><p>Gardırobundaki parçaları manken üzerinde bir araya getir.</p></div><div className="mannequin-stage"><svg className="mannequin-silhouette" viewBox="0 0 300 520" aria-hidden="true"><circle cx="150" cy="55" r="35"/><path d="M112 102 Q150 88 188 102 L205 205 L187 250 L180 350 L170 490 L143 490 L137 350 L125 490 L98 490 L112 350 L105 250 L95 205 Z"/><path d="M108 112 L75 130 L40 275 L58 282 L112 185 M192 112 L225 130 L260 275 L242 282 L188 185"/></svg>{mannequinLayers.map(({cat,item})=>item && <img key={cat} className={'mannequin-layer layer-'+(cat==='Elbise'?'dress':cat==='Ayakkabı'?'shoes':cat==='Çanta'?'bag':cat==='Alt'?'bottom':'top')} src={item.image} alt={item.name}/>)}{!mannequinLayers.length && <div className="mannequin-empty"><PersonStanding size={30}/><b>Mankenini kombinle</b><span>Aşağıdan gardırobundaki parçaları seç.</span></div>}</div><div className="mannequin-picker">{mannequinCategories.map(cat=><label key={cat}>{cat}<select value={mannequinSelection[cat]||''} onChange={e=>chooseMannequinItem(cat,e.target.value)}><option value="">Seçim yap</option>{items.filter(i=>i.category===cat).map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>)}</div><p className="planner-hint">En iyi görünüm için önce ürün fotoğraflarının arka planını AI ile kaldır. Bu stüdyo 2D görsel yerleşimidir; gerçek beden ölçüsü veya kumaş fiziği hesaplamaz.</p></section>}
     {tab === 'planner' && <section className="page">
       <div className="page-title"><span className="eyebrow">STİLİNİ ÖNCEDEN PLANLA</span><h2>Stil takvimi</h2><p>Özel günler ve günlük kombinlerin tek yerde.</p></div>
       <div className="planner-card"><label>Tarih<input type="date" value={planDate} onChange={e=>setPlanDate(e.target.value)}/></label><label>Planın<input value={occasion} onChange={e=>setOccasion(e.target.value)} placeholder="Örn. Ofis, davet, hafta sonu"/></label><p className="planner-hint">{look.length ? look.length+' parçalık mevcut kombin takvime eklenecek.' : 'Önce Kombin sekmesinden bir kombin oluştur.'}</p><button className="primary wide" disabled={!look.length} onClick={savePlan}>Kombini takvime ekle <Check size={15}/></button></div>
@@ -234,18 +257,19 @@ export default function App() {
       <div className="section-heading"><div><span className="eyebrow">SEYAHAT HAZIRLIĞI</span><h2>Valiz kontrol listesi</h2></div></div>
       <div className="packing-card"><div className="packing-add"><input value={packingInput} onChange={e=>setPackingInput(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addPackingItem()} placeholder="Valize eklenecek parça…"/><button onClick={addPackingItem}><Plus size={16}/></button></div>{packing.length ? packing.map(item=><div className="packing-row" key={item}><label><input type="checkbox" checked={packed.includes(item)} onChange={()=>togglePacked(item)}/><span className={packed.includes(item)?'packed':''}>{item}</span></label><button onClick={()=>removePackingItem(item)} aria-label="Listeden kaldır">×</button></div>) : <p className="planner-hint">Seyahate götüreceğin parçaları ekle; hazırladıkça işaretle.</p>}<small>{packed.length} / {packing.length} hazırlandı · Liste bu cihazda saklanır.</small></div>
     </section>}
-    {tab === 'profile' && <section className="page"><div className="page-title"><span className="eyebrow">SENİN ALANIN</span><h2>Profil & ayarlar</h2></div><div className="profile-card"><UserRound size={28}/><b>MY CLOSET</b><span>Gardırobun bu cihazda saklanır.</span><small>Fotoğraflar küçültülerek cihazındaki IndexedDB alanında tutulur. Uygulama hesabına veya herkese açık bir sunucuya yüklenmez.</small></div><div className="settings-list"><div><span>Toplam parça</span><b>{items.length}</b></div><div><span>Kayıtlı kombin</span><b>{looks.length}</b></div><div><span>Toplam giyilme</span><b>{items.reduce((n,i)=>n+(i.wearCount||0),0)}</b></div><div><span>En çok giyilen</span><b>{[...items].sort((a,b)=>(b.wearCount||0)-(a.wearCount||0))[0]?.name || '—'}</b></div><button onClick={()=>{if(confirm('Örnek ürünleri tekrar eklemek ister misin? Mevcut ürünlerin korunur.')){const existing=new Set(items.map(i=>i.id));save([...items,...demoItems.filter(i=>!existing.has(i.id))]);notify('Örnek ürünler eklendi.');}}}><RefreshCw size={15}/> Örnek ürünleri yeniden ekle</button></div><p className="subtle-note">Not: Arka plan silme ve gerçekçi 3D sanal deneme sonraki teknik aşamada eklenecek. Bu sürümde ürün fotoğrafları, gardırop yönetimi ve kombin kaydetme çalışır.</p></section>}
+    {tab === 'profile' && <section className="page"><div className="page-title"><span className="eyebrow">SENİN ALANIN</span><h2>Profil & ayarlar</h2></div><div className="profile-card"><UserRound size={28}/><b>MY CLOSET</b><span>Gardırobun bu cihazda saklanır.</span><small>Fotoğraflar küçültülerek cihazındaki IndexedDB alanında tutulur. Uygulama hesabına veya herkese açık bir sunucuya yüklenmez.</small></div><div className="settings-list"><div><span>Toplam parça</span><b>{items.length}</b></div><div><span>Kayıtlı kombin</span><b>{looks.length}</b></div><div><span>Toplam giyilme</span><b>{items.reduce((n,i)=>n+(i.wearCount||0),0)}</b></div><div><span>En çok giyilen</span><b>{[...items].sort((a,b)=>(b.wearCount||0)-(a.wearCount||0))[0]?.name || '—'}</b></div><button onClick={()=>{if(confirm('Örnek ürünleri tekrar eklemek ister misin? Mevcut ürünlerin korunur.')){const existing=new Set(items.map(i=>i.id));save([...items,...demoItems.filter(i=>!existing.has(i.id))]);notify('Örnek ürünler eklendi.');}}}><RefreshCw size={15}/> Örnek ürünleri yeniden ekle</button></div><p className="subtle-note">AI arka plan temizleme ürün fotoğraflarını cihazında işler. Sanal manken stüdyosu 2D katmanlı kombin önizlemesi sunar; gerçekçi beden ve kumaş simülasyonu henüz içermez.</p></section>}
     <nav className="bottom-nav">
       <button className={tab==='home'?'selected':''} onClick={()=>setTab('home')}><Sparkles/><span>Keşfet</span></button>
       <button className={tab==='wardrobe'?'selected':''} onClick={()=>setTab('wardrobe')}><Shirt/><span>Gardırop</span></button>
       <button className={tab==='looks'?'selected':''} onClick={()=>setTab('looks')}><Layers3/><span>Kombin</span></button>
       <button className={tab==='favorites'?'selected':''} onClick={()=>setTab('favorites')}><Heart/><span>Favori</span></button>
+      <button className={tab==='mannequin'?'selected':''} onClick={()=>setTab('mannequin')}><PersonStanding/><span>Manken</span></button>
       <button className={tab==='profile'?'selected':''} onClick={()=>setTab('profile')}><UserRound/><span>Profil</span></button>
     </nav>
     </>}
     {showAdd && <div className="modal-backdrop" onClick={()=>setShowAdd(false)}><section className="modal" onClick={e=>e.stopPropagation()}><div className="modal-head"><div><span className="eyebrow">{editing?'PARÇANI DÜZENLE':'KOLEKSİYONUNA EKLE'}</span><h2>{editing?'Ürünü düzenle':'Yeni parça'}</h2></div><button className="round-btn" onClick={()=>setShowAdd(false)}><X/></button></div>
       <div className="photo-pair"><button className="upload" onClick={()=>fileRef.current?.click()}>{photo?<img src={photo}/>:<><Camera/><b>Ön fotoğraf</b><span>Zorunlu</span></>}</button><button className="upload" onClick={()=>backRef.current?.click()}>{backPhoto?<img src={backPhoto}/>:<><Plus/><b>Arka fotoğraf</b><span>İsteğe bağlı</span></>}</button></div>
-      {photo && <div className="bg-editor"><div><span className="eyebrow">FOTOĞRAF STÜDYOSU</span><b>Arka planı temizle</b><p>Fotoğrafta silmek istediğin düz arka planın üzerine dokun, sonra temizle. Karmaşık desenlerde sonuç değişebilir.</p></div><img ref={photoPreviewRef} className="bg-preview" src={photo} alt="Arka plan seçimi" onClick={sampleBackground}/><div className="bg-tools"><span>{bgSample ? 'Seçilen renk:' : 'Renk seçmek için fotoğrafa dokun'}</span>{bgSample && <i style={{background:'rgb('+bgSample.join(',')+')'}}/>}</div><label>Renk toleransı <b>{bgTolerance}</b><input type="range" min="10" max="100" value={bgTolerance} onChange={e=>setBgTolerance(Number(e.target.value))}/></label><button className="outline-btn" disabled={!bgSample||bgBusy} onClick={removeBackground}>{bgBusy?'Arka plan temizleniyor…':'Seçilen rengi arka plandan sil'} <Sparkles size={14}/></button></div>}
+      {photo && <div className="bg-editor"><div><span className="eyebrow">AI FOTOĞRAF STÜDYOSU</span><b>Ürünü arka plandan ayır</b><p>Yatak, koltuk veya oda gibi karmaşık arka planları AI modeliyle temizler. Fotoğraf cihazında işlenir; ilk kullanımda model dosyaları indirilir.</p></div><div className="bg-preview-wrap"><img className="bg-preview" src={photo} alt="Ürün fotoğrafı önizlemesi"/></div><button className="primary wide" disabled={bgBusy} onClick={removeBackground}>{bgBusy?'AI ile temizleniyor…':'AI ile arka planı kaldır'} <Sparkles size={14}/></button>{bgStatus && <p className="bg-status">{bgStatus}</p>}{pngReady && <button className="outline-btn" onClick={downloadProductPng}><Download size={15}/> Şeffaf PNG indir</button>}</div>}
       <input ref={fileRef} hidden type="file" accept="image/*" onChange={e=>pickPhoto(e.target.files?.[0])}/><input ref={backRef} hidden type="file" accept="image/*" onChange={e=>pickPhoto(e.target.files?.[0],true)}/>
       <label>Ürün adı<input value={name} onChange={e=>setName(e.target.value)} placeholder="Örn. Beyaz oversize gömlek"/></label>
       <label>Marka (isteğe bağlı)<input value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Örn. Zara"/></label>
