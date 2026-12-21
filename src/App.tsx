@@ -92,9 +92,14 @@ export default function App() {
         let saved = await readItems();
         if (!saved.length) {
           const legacy = JSON.parse(localStorage.getItem('my-closet-items') || '[]') as Item[];
-          saved = legacy.length ? legacy : demoItems;
-          await writeItems(saved);
+          saved = legacy;
           if (legacy.length) localStorage.removeItem('my-closet-items');
+        }
+        if (!localStorage.getItem('my-closet-demo-seeded')) {
+          const existingIds = new Set(saved.map(item => item.id));
+          saved = [...saved, ...demoItems.filter(item => !existingIds.has(item.id))];
+          await writeItems(saved);
+          localStorage.setItem('my-closet-demo-seeded', 'yes');
         }
         setItems(saved);
       } catch {
