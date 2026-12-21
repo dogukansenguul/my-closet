@@ -192,7 +192,7 @@ export default function App() {
         env.allowLocalModels = false;
         env.useBrowserCache = true;
         // Safari/iOS: compact uint8 WASM model, single thread, no WebGPU dependency.
-        env.backends.onnx.wasm.numThreads = 1;
+        if (env.backends.onnx.wasm) env.backends.onnx.wasm.numThreads = 1;
         segmenterRef.current = await pipeline('background-removal', 'Orangebot/ormbg-ONNX', {
           device: 'wasm',
           dtype: 'uint8',
