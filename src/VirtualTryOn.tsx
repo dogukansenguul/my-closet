@@ -5,6 +5,7 @@ type TryOnItem = { id:string; name:string; category:string; image:string; cutout
 type Props = { items:TryOnItem[] };
 const DEFAULT_MODEL = 'https://images.pexels.com/photos/5012101/pexels-photo-5012101.jpeg?auto=compress&cs=tinysrgb&w=1000';
 const MODEL_KEY = 'my-closet-tryon-model-v1';
+const EMPTY_PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lWQAAAAASUVORK5CYII=';
 
 function imageData(file:File):Promise<string>{
  return new Promise((resolve,reject)=>{
@@ -56,15 +57,16 @@ export default function VirtualTryOn({items}:Props){
 
  useEffect(()=>{
   const engine=engineRef.current;
-  if(!engine||!selected||!model)return;
+  if(!engine||!model)return;
   let cancelled=false;
   setBusy(true);setError('');
   void (async()=>{
    try{
-    const size=await makeAnchors(selected.image);
+    const garmentImage=selected?.image||EMPTY_PIXEL;
+    const size=selected?await makeAnchors(garmentImage):{width:1,height:1};
     const w=size.width,h=size.height;
     const manifest={
-     version:1 as const,id:'closet-'+selected.id,type:'clothing.top' as const,name:selected.name,image:selected.image,
+     version:1 as const,id:selected?'closet-'+selected.id:'closet-empty-model',type:'clothing.top' as const,name:selected?.name||'Manken',image:garmentImage,
      anchors:{
       leftShoulder:[w*.76,h*.12] as [number,number],rightShoulder:[w*.24,h*.12] as [number,number],
       leftHip:[w*.82,h*.94] as [number,number],rightHip:[w*.18,h*.94] as [number,number],
