@@ -125,3 +125,30 @@
 .lookbook-credit{font-size:8px;color:#aaa195;margin:0 1px 8px}
 .lookbook-credit a{color:#76634d;text-decoration:underline}
 @media(max-width:390px){.lookbook-stage{height:125vw;min-height:420px}.lookbook-options{gap:6px}.lookbook-options img{height:100px}.lookbook-options b{font-size:9px}}
+
+
+/* Device-local photo try-on */
+.vton-workspace{width:100%;max-width:620px;margin:12px auto 26px;display:flex;flex-direction:column;gap:12px}
+.vton-stage-wrap{background:#eeeae3;border:1px solid #e4ded4;border-radius:8px;overflow:hidden}
+.vton-stage-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 13px;background:#f8f6f1;color:#756e63;font-size:9px;font-weight:700;letter-spacing:1.2px}
+.vton-model-change{position:relative;border:1px solid #ded7cc;background:#fffdf9;border-radius:30px;padding:8px 11px;color:#3d3932;font-size:9px;letter-spacing:0;font-weight:500;white-space:nowrap;cursor:pointer}
+.vton-model-change input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.vton-stage{position:relative;width:100%;height:min(690px,125vw);min-height:440px;background:#e9e5de;overflow:hidden}
+.vton-stage video,.vton-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.vton-stage canvas{pointer-events:none}
+.vton-stage video{opacity:0}
+.vton-status{padding:9px 13px;background:#f8f6f1;color:#756e63;font-size:9px}
+.vton-controls{display:flex;flex-direction:column;gap:12px;padding:14px;background:#f7f4ee;border:1px solid #e8e1d7;border-radius:7px}
+.vton-field{display:flex;flex-direction:column;gap:7px;color:#5c554b;font-size:10px}
+.vton-field select{width:100%;min-height:44px;padding:0 12px;border:1px solid #ded8ce;border-radius:5px;background:#fffdf9;color:#28251f;font:inherit;font-size:12px}
+.vton-fit{display:flex;align-items:center;gap:10px;color:#766e63;font-size:10px}
+.vton-fit input{flex:1;min-width:0;accent-color:#39352e}
+.vton-fit b{min-width:38px;text-align:right;font-variant-numeric:tabular-nums}
+.vton-actions{display:flex;justify-content:flex-end}
+.vton-actions button{border:0;border-radius:5px;padding:12px 16px;background:#292821;color:#fff;font-size:10px}
+.vton-actions button:disabled{opacity:.4}
+.vton-empty{padding:17px;background:#f7f4ee;border-radius:6px;color:#625a50;font-size:11px}
+.vton-empty p{margin:6px 0 0;color:#8a8175;font-size:10px;line-height:1.5}
+.vton-privacy,.vton-disclaimer{font-size:9px;line-height:1.6;color:#8a8277;padding:0 2px}
+.vton-error{padding:10px 12px;border-radius:5px;background:#f8e9e5;color:#8a382c;font-size:10px;line-height:1.5}
+@media(max-width:390px){.vton-stage{height:130vw;min-height:400px}.vton-stage-top{padding:10px;font-size:8px}.vton-model-change{padding:7px 8px;font-size:8px}}
