@@ -156,3 +156,16 @@
 
 .vton-credit{font-size:8px;color:#a0978b;padding:0 2px}
 .vton-credit a{color:#77654f;text-decoration:underline}
+
+
+.vton-actions .vton-secondary{background:#fffdf9;color:#39352e;border:1px solid #d9d1c5}
+.vton-calibration{padding:14px;background:#f7f4ee;border:1px solid #e8e1d7;border-radius:7px}
+.vton-calibration>b{font-family:Georgia,serif;font-size:16px;font-weight:500}
+.vton-calibration>p{font-size:9px;line-height:1.55;color:#847b70;margin:7px 0 12px}
+.vton-anchor-image{position:relative;width:100%;display:block;touch-action:none;user-select:none;background:#e9e5de;overflow:hidden}
+.vton-anchor-image img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;pointer-events:none}
+.vton-anchor-dot{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid #fff;border-radius:50%;background:#292821;color:#fff;box-shadow:0 2px 9px #0005;display:grid;place-items:center;touch-action:none;cursor:grab}
+.vton-anchor-dot span{font-size:10px;font-weight:700;line-height:1}
+.vton-anchor-labels{list-style:none;padding:0;margin:10px 0 14px;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.vton-anchor-labels li{font-size:8px;line-height:1.4;color:#776f64}
+.vton-anchor-labels b{color:#37332d}
