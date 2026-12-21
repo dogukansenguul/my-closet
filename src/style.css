@@ -48,3 +48,6 @@
 .bottom-nav button{min-width:0;flex:1}
 
 .season-chips{padding-top:2px}.field-hint{font-size:9px;color:#918b80;line-height:1.5}
+
+.mannequin-3d-wrap{position:relative;width:100%;max-width:430px;margin:8px auto 18px;background:#efede7;border-radius:5px;overflow:hidden;touch-action:pan-y}.mannequin-3d-canvas{height:480px;width:100%;cursor:grab;touch-action:pan-y}.mannequin-3d-canvas:active{cursor:grabbing}.mannequin-3d-canvas canvas{display:block;width:100%;height:100%}.mannequin-3d-hint{text-align:center;padding:8px 10px 3px;font-size:10px;color:#746f65}.mannequin-3d-note{text-align:center;padding:0 10px 12px;font-size:9px;color:#999187}.mannequin-3d-error{display:none;text-align:center;padding:18px;font-size:11px;color:#766}.mannequin-3d-canvas[data-error=webgl]+.mannequin-3d-hint+.mannequin-3d-note+.mannequin-3d-error{display:block}.mannequin-picker{margin-bottom:10px}
+@media(max-width:380px){.mannequin-3d-canvas{height:420px}}
